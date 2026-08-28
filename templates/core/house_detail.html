@@ -12,18 +12,54 @@
   <div class="page-header-info">
     <h1>{{ house.address }}</h1>
     <p class="page-subtitle">
-      {{ house.area_display }} · Pemilik: {{ house.head_of_family }}
+      {{ house.area_display }} · Pemilik: {{ house.head_of_family }} ·
+      {% if house.verification_status == 'PENDING' %}
+        <span class="badge badge-warning">Menunggu Verifikasi</span>
+      {% elif house.verification_status == 'VERIFIED' %}
+        <span class="badge badge-success">Terverifikasi</span>
+      {% elif house.verification_status == 'REJECTED' %}
+        <span class="badge badge-danger">Ditolak</span>
+      {% endif %}
     </p>
   </div>
   <div class="page-header-actions">
-    <a href="{% url 'core:house-update' house.pk %}" class="btn btn-outline">Edit Rumah</a>
-    {% if not house.has_septic_tank %}
-      <a href="{% url 'core:septictank-create' house.pk %}" class="btn btn-primary">+ Tambah Septic Tank</a>
-    {% else %}
-      <a href="{% url 'billing:period-create' %}" class="btn btn-primary">+ Buat Periode Layanan</a>
+    {% if request.user.role == 'ADMIN' or request.user == house.user %}
+      <a href="{% url 'core:house-update' house.pk %}" class="btn btn-outline">Edit Rumah</a>
+    {% endif %}
+    {% if request.user.role == 'ADMIN' %}
+      {% if not house.has_septic_tank %}
+        <a href="{% url 'core:septictank-create' house.pk %}" class="btn btn-primary">+ Tambah Septic Tank</a>
+      {% else %}
+        <a href="{% url 'billing:period-create' %}" class="btn btn-primary">+ Buat Periode Layanan</a>
+      {% endif %}
     {% endif %}
   </div>
 </div>
+
+{% if house.verification_status == 'PENDING' and request.user.role == 'ADMIN' %}
+<div class="card mb-4" style="border: 1px solid var(--warning-200); background-color: #fffbeb;">
+  <div class="card-body">
+    <h4 style="color: #b45309; margin-bottom: 8px;"><i class="bi bi-exclamation-triangle-fill"></i> Pendaftaran Rumah Menunggu Verifikasi</h4>
+    <p class="text-sm text-muted mb-3">Periksa kebenaran data rumah dan pemilik sebelum memberikan persetujuan.</p>
+    <div style="display: flex; gap: 15px; align-items: center; flex-wrap: wrap;">
+      <a href="{% url 'core:house-verify' house.pk %}" class="btn btn-success btn-sm">Setujui & Verifikasi</a>
+      
+      <form method="post" action="{% url 'core:house-reject' house.pk %}" style="display: flex; gap: 8px; flex-grow: 1; max-width: 500px; margin-bottom: 0;">
+        {% csrf_token %}
+        <input type="text" name="rejection_reason" class="form-control form-control-sm" placeholder="Alasan penolakan..." required style="height: 32px;">
+        <button type="submit" class="btn btn-danger btn-sm" style="white-space: nowrap; height: 32px;">Tolak</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% elif house.verification_status == 'REJECTED' %}
+<div class="card mb-4" style="border: 1px solid #fca5a5; background-color: #fef2f2;">
+  <div class="card-body">
+    <h4 style="color: #b91c1c; margin-bottom: 8px;"><i class="bi bi-x-circle-fill"></i> Pendaftaran Rumah Ditolak</h4>
+    <p class="text-sm" style="color: #7f1d1d;"><strong>Alasan Penolakan:</strong> {{ house.rejection_reason }}</p>
+  </div>
+</div>
+{% endif %}
 
 <div class="grid-2 mb-4" style="align-items:start;">
   <!-- Info Rumah -->

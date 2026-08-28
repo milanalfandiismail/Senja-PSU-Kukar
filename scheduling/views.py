@@ -18,12 +18,28 @@ class ServiceScheduleListView(LoginRequiredMixin, ListView):
     model = ServiceSchedule
     template_name = 'scheduling/schedule_list.html'
     context_object_name = 'schedules'
-    paginate_by = 20
+    paginate_by = 5
 
     def get_queryset(self):
-        return ServiceSchedule.objects.select_related(
+        from django.utils import timezone
+        import datetime
+        today = timezone.now().date()
+        return ServiceSchedule.objects.filter(
+            scheduled_date__gte=today,
+            scheduled_date__lte=today + datetime.timedelta(days=7)
+        ).select_related(
             'service_period__septic_tank__house',
         ).order_by('scheduled_date')
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        if self.request.user.role == 'ADMIN':
+            from core.models import SepticTank
+            from billing.models import ServicePlan
+            ctx['tanks'] = SepticTank.objects.select_related('house').all()
+            ctx['plans'] = ServicePlan.objects.filter(status='ACTIVE')
+            ctx['today'] = timezone.now().date()
+        return ctx
 
 
 @login_required
@@ -85,10 +101,16 @@ class WorkOrderListView(LoginRequiredMixin, ListView):
     paginate_by = 20
 
     def get_queryset(self):
-        return WorkOrder.objects.select_related(
+        qs = WorkOrder.objects.select_related(
             'schedule__service_period__septic_tank__house',
             'employee',
-        ).order_by('-created_at')
+        )
+        if self.request.user.role == 'EMPLOYEE':
+            if hasattr(self.request.user, 'employee'):
+                qs = qs.filter(employee=self.request.user.employee)
+            else:
+                qs = qs.none()
+        return qs.order_by('-created_at')
 
 
 @login_required
@@ -144,6 +166,12 @@ class WorkOrderDetailView(LoginRequiredMixin, DetailView):
             'employee',
         )
 
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        from core.models import SepticTank
+        ctx['conditions'] = SepticTank.CONDITION_CHOICES
+        return ctx
+
 
 @login_required
 def workorder_update_status(request, pk):
@@ -181,17 +209,19 @@ def workorder_start(request, pk):
     """Memulai pengerjaan Work Order oleh petugas."""
     wo = get_object_or_404(WorkOrder, pk=pk)
     
-    # Check permission: Staff must be assigned to this WO
+    # Check permission: Must have employee role
     if request.user.role == 'EMPLOYEE':
-        if not hasattr(request.user, 'employee') or wo.employee != request.user.employee:
+        if not hasattr(request.user, 'employee'):
             raise PermissionDenied
     elif request.user.role == 'CUSTOMER':
         raise PermissionDenied
         
     if wo.status == 'ASSIGNED':
+        if request.user.role == 'EMPLOYEE':
+            wo.employee = request.user.employee
         wo.status = 'IN_PROGRESS'
         wo.start_time = timezone.now()
-        wo.save(update_fields=['status', 'start_time', 'updated_at'])
+        wo.save(update_fields=['status', 'start_time', 'employee', 'updated_at'])
         
         from core.models import log_audit
         log_audit(request.user, 'START_WORK', 'WorkOrder', wo.pk, f"Memulai pengerjaan Work Order {wo.wo_number}", request)
@@ -209,9 +239,9 @@ def evidence_create(request, wo_pk):
     """Upload bukti layanan untuk satu work order."""
     wo = get_object_or_404(WorkOrder, pk=wo_pk)
 
-    # Check permission: Staff must be assigned to this WO
+    # Check permission: Must have employee role
     if request.user.role == 'EMPLOYEE':
-        if not hasattr(request.user, 'employee') or wo.employee != request.user.employee:
+        if not hasattr(request.user, 'employee'):
             raise PermissionDenied
     elif request.user.role == 'CUSTOMER':
         raise PermissionDenied
@@ -256,12 +286,21 @@ def evidence_create(request, wo_pk):
             notes=request.POST.get('notes', ''),
         )
         
+        # Update septic tank condition
+        condition = request.POST.get('condition')
+        if condition and wo.schedule and wo.schedule.service_period and wo.schedule.service_period.septic_tank:
+            st = wo.schedule.service_period.septic_tank
+            st.condition = condition
+            st.save(update_fields=['condition', 'updated_at'])
+        
         # Update work order status
+        if request.user.role == 'EMPLOYEE' and hasattr(request.user, 'employee'):
+            wo.employee = request.user.employee
         wo.status = 'SUBMITTED'
         wo.submitted_at = timezone.now()
         wo.volume_m3 = request.POST.get('volume_m3') or None
         wo.notes = request.POST.get('notes', '')
-        wo.save(update_fields=['status', 'submitted_at', 'volume_m3', 'notes', 'updated_at'])
+        wo.save(update_fields=['status', 'submitted_at', 'volume_m3', 'notes', 'employee', 'updated_at'])
         
         from core.models import log_audit
         log_audit(request.user, 'UPLOAD_ATTACHMENT', 'ServiceEvidence', evidence.pk, f"Mengunggah bukti layanan untuk WO {wo.wo_number}", request)
@@ -270,9 +309,11 @@ def evidence_create(request, wo_pk):
         messages.success(request, 'Bukti layanan berhasil dikirim untuk verifikasi.')
         return redirect('scheduling:workorder-detail', pk=wo.pk)
 
+    from core.models import SepticTank
     return render(request, 'scheduling/evidence_form.html', {
         'wo': wo,
         'title': f"Upload Bukti Layanan — {wo.wo_number}",
+        'conditions': SepticTank.CONDITION_CHOICES,
     })
 
 

@@ -25,6 +25,8 @@ urlpatterns = [
     path('rumah/tambah/', views.HouseCreateView.as_view(), name='house-create'),
     path('rumah/<uuid:pk>/', views.HouseDetailView.as_view(), name='house-detail'),
     path('rumah/<uuid:pk>/edit/', views.HouseUpdateView.as_view(), name='house-update'),
+    path('rumah/<uuid:pk>/verifikasi/', views.house_verify, name='house-verify'),
+    path('rumah/<uuid:pk>/tolak/', views.house_reject, name='house-reject'),
 
     # SepticTank
     path('rumah/<uuid:house_pk>/septic-tank/tambah/', views.SepticTankCreateView.as_view(), name='septictank-create'),

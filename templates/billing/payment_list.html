@@ -1,37 +1,95 @@
 {% extends "base.html" %}
-{% block title %}Riwayat Pembayaran{% endblock %}
+{% block title %}Daftar Pembayaran{% endblock %}
 {% block nav_payment %}active{% endblock %}
 
 {% block content %}
 <div class="page-header">
   <div class="page-header-info">
     <h1>Riwayat Pembayaran</h1>
-    <p class="page-subtitle">Semua transaksi pembayaran yang tercatat</p>
+    <p class="page-subtitle">Semua transaksi pembayaran mandiri warga dan catatan admin</p>
   </div>
 </div>
+
 <div class="card">
   <div class="table-wrapper">
     <table>
       <thead>
-        <tr><th>Waktu</th><th>Nama</th><th>No. Invoice</th><th>Metode</th><th>Jumlah</th><th>Ref.</th><th>Status</th></tr>
+        <tr>
+          <th>Waktu</th>
+          <th>Nama</th>
+          <th>No. Invoice / Paket</th>
+          <th>Metode</th>
+          <th>Jumlah</th>
+          <th>Bukti Gambar</th>
+          <th>Status</th>
+          {% if request.user.role == 'ADMIN' %}
+            <th>Aksi Verifikasi</th>
+          {% endif %}
+        </tr>
       </thead>
       <tbody>
         {% for pay in payments %}
         <tr>
           <td class="text-sm">{{ pay.paid_at|date:"d M Y H:i" }}</td>
-          <td class="font-semibold">{{ pay.invoice.service_period.septic_tank.house.head_of_family }}</td>
-          <td class="text-sm"><a href="{% url 'billing:invoice-detail' pay.invoice.pk %}">{{ pay.invoice.invoice_number }}</a></td>
-          <td class="text-sm">{{ pay.get_payment_method_display }}</td>
-          <td class="font-semibold" style="color:var(--emerald-600);">Rp{{ pay.amount|floatformat:0 }}</td>
-          <td class="text-sm text-muted">{{ pay.reference_number|default:"—" }}</td>
           <td>
-            {% if pay.status == 'VERIFIED' %}<span class="badge badge-success">Terverifikasi</span>
-            {% elif pay.status == 'REJECTED' %}<span class="badge badge-danger">Ditolak</span>
-            {% else %}<span class="badge badge-warning">Menunggu</span>{% endif %}
+            <div class="font-semibold">{{ pay.invoice.service_period.septic_tank.house.head_of_family }}</div>
+            <div class="text-xs text-muted">{{ pay.invoice.service_period.septic_tank.house.address|truncatechars:35 }}</div>
           </td>
+          <td class="text-sm">
+            <a href="{% url 'billing:invoice-detail' pay.invoice.pk %}" class="font-semibold">{{ pay.invoice.invoice_number }}</a>
+            <div class="text-xs text-muted">{{ pay.service_plan.plan_name|default:"Cicilan Layanan" }}</div>
+          </td>
+          <td class="text-sm">{{ pay.get_payment_method_display }}</td>
+          <td class="font-semibold text-emerald-700">Rp{{ pay.amount|floatformat:0 }}</td>
+          <td>
+            {% if pay.proof_image %}
+              <a href="{{ pay.proof_image.url }}" target="_blank" class="btn btn-outline btn-xs">
+                <i class="bi bi-image"></i> Lihat Bukti
+              </a>
+            {% else %}
+              <span class="text-xs text-muted">Tidak Ada</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if pay.status == 'VERIFIED' %}
+              <span class="badge badge-success">Terverifikasi</span>
+              <div class="text-xs text-muted">Oleh: {{ pay.verified_by }}</div>
+            {% elif pay.status == 'REJECTED' %}
+              <span class="badge badge-danger">Ditolak</span>
+              {% if pay.rejection_reason %}
+                <div class="text-xs text-danger" title="{{ pay.rejection_reason }}">Alasan: {{ pay.rejection_reason|truncatechars:20 }}</div>
+              {% endif %}
+            {% else %}
+              <span class="badge badge-warning">Menunggu</span>
+            {% endif %}
+          </td>
+          {% if request.user.role == 'ADMIN' %}
+            <td>
+              {% if pay.status == 'PENDING' %}
+                <div style="display: flex; gap: 5px; flex-direction: column;">
+                  <a href="{% url 'billing:payment-verify' pay.pk %}" class="btn btn-success btn-xs" style="text-align: center;">Setujui</a>
+                  
+                  <form method="post" action="{% url 'billing:payment-reject' pay.pk %}" style="margin: 0; display: flex; gap: 4px;">
+                    {% csrf_token %}
+                    <input type="text" name="rejection_reason" placeholder="Alasan..." required style="font-size: 11px; padding: 2px 5px; height: 24px; border: 1px solid #ccc; border-radius: 4px; width: 80px;">
+                    <button type="submit" class="btn btn-danger btn-xs" style="height: 24px;">Tolak</button>
+                  </form>
+                </div>
+              {% else %}
+                <span class="text-xs text-muted">—</span>
+              {% endif %}
+            </td>
+          {% endif %}
         </tr>
         {% empty %}
-        <tr><td colspan="7"><div class="empty-state"><h3>Belum ada pembayaran</h3></div></td></tr>
+        <tr>
+          <td colspan="{% if request.user.role == 'ADMIN' %}8{% else %}7{% endif %}">
+            <div class="empty-state">
+              <h3>Belum ada pembayaran</h3>
+              <p class="text-muted">Semua pembayaran yang diajukan akan muncul di sini.</p>
+            </div>
+          </td>
+        </tr>
         {% endfor %}
       </tbody>
     </table>

@@ -105,19 +105,50 @@ class HouseDetailView(LoginRequiredMixin, DetailView):
         return ctx
 
 
-class HouseCreateView(AdminRequiredMixin, CreateView):
+from django.contrib.auth.mixins import LoginRequiredMixin
+
+class HouseCreateView(LoginRequiredMixin, CreateView):
     model = House
     template_name = 'core/house_form.html'
-    fields = [
-        'head_of_family', 'family_name', 'nik', 'phone', 'email', 'user',
-        'address', 'house_number', 'rt', 'rw', 'kelurahan', 'kecamatan',
-        'kabupaten', 'provinsi', 'latitude', 'longitude', 'status'
-    ]
     success_url = reverse_lazy('core:house-list')
 
+    def get_form_class(self):
+        from django.forms import modelform_factory
+        if self.request.user.role == 'ADMIN':
+            fields = [
+                'head_of_family', 'family_name', 'nik', 'phone', 'email', 'user',
+                'address', 'house_number', 'rt', 'rw', 'kelurahan', 'kecamatan',
+                'kabupaten', 'provinsi', 'latitude', 'longitude', 'status'
+            ]
+        else:
+            fields = [
+                'head_of_family', 'family_name', 'nik', 'phone', 'email',
+                'address', 'house_number', 'rt', 'rw', 'kelurahan', 'kecamatan',
+                'kabupaten', 'provinsi'
+            ]
+        return modelform_factory(self.model, fields=fields)
+
     def form_valid(self, form):
+        if self.request.user.role == 'CUSTOMER':
+            form.instance.user = self.request.user
+            form.instance.verification_status = 'PENDING'
+        else:
+            form.instance.verification_status = 'VERIFIED'
+
+        response = super().form_valid(form)
+        
+        # Audit log
+        from core.models import log_audit
+        log_audit(
+            user=self.request.user,
+            action='CREATE_HOUSE',
+            object_type='House',
+            object_id=str(self.object.pk),
+            details=f"Pendaftaran rumah mandiri oleh {self.request.user.username}" if self.request.user.role == 'CUSTOMER' else "Pendaftaran rumah oleh admin",
+            request=self.request
+        )
         messages.success(self.request, 'Data rumah berhasil ditambahkan.')
-        return super().form_valid(form)
+        return response
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
@@ -125,21 +156,53 @@ class HouseCreateView(AdminRequiredMixin, CreateView):
         return ctx
 
 
-class HouseUpdateView(AdminRequiredMixin, UpdateView):
+class HouseUpdateView(LoginRequiredMixin, UpdateView):
     model = House
     template_name = 'core/house_form.html'
-    fields = [
-        'head_of_family', 'family_name', 'nik', 'phone', 'email', 'user',
-        'address', 'house_number', 'rt', 'rw', 'kelurahan', 'kecamatan',
-        'kabupaten', 'provinsi', 'latitude', 'longitude', 'status'
-    ]
+
+    def dispatch(self, request, *args, **kwargs):
+        obj = self.get_object()
+        if request.user.role != 'ADMIN' and obj.user != request.user:
+            raise PermissionDenied
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_form_class(self):
+        from django.forms import modelform_factory
+        if self.request.user.role == 'ADMIN':
+            fields = [
+                'head_of_family', 'family_name', 'nik', 'phone', 'email', 'user',
+                'address', 'house_number', 'rt', 'rw', 'kelurahan', 'kecamatan',
+                'kabupaten', 'provinsi', 'latitude', 'longitude', 'status'
+            ]
+        else:
+            fields = [
+                'head_of_family', 'family_name', 'nik', 'phone', 'email',
+                'address', 'house_number', 'rt', 'rw', 'kelurahan', 'kecamatan',
+                'kabupaten', 'provinsi'
+            ]
+        return modelform_factory(self.model, fields=fields)
 
     def get_success_url(self):
         return reverse_lazy('core:house-detail', kwargs={'pk': self.object.pk})
 
     def form_valid(self, form):
+        if self.request.user.role == 'CUSTOMER':
+            form.instance.verification_status = 'PENDING'
+            
+        response = super().form_valid(form)
+        
+        # Log Audit
+        from core.models import log_audit
+        log_audit(
+            user=self.request.user,
+            action='UPDATE_HOUSE',
+            object_type='House',
+            object_id=str(self.object.pk),
+            details=f"Perbaruan data rumah oleh {self.request.user.username}",
+            request=self.request
+        )
         messages.success(self.request, 'Data rumah berhasil diperbarui.')
-        return super().form_valid(form)
+        return response
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
@@ -246,3 +309,75 @@ class AuditLogListView(AdminRequiredMixin, ListView):
         # Action choices for filter dropdown
         ctx['action_choices'] = AuditLog.objects.values_list('action', flat=True).distinct().order_by('action')
         return ctx
+
+
+from core.permissions import admin_required
+from django.db import transaction
+
+@admin_required
+def house_verify(request, pk):
+    """Verifikasi pendaftaran rumah oleh Admin."""
+    from django.utils import timezone
+    house = get_object_or_404(House, pk=pk)
+    
+    if house.verification_status != 'PENDING':
+        messages.warning(request, f"Rumah {house.head_of_family} tidak sedang menunggu verifikasi.")
+        return redirect('core:house-detail', pk=house.pk)
+        
+    with transaction.atomic():
+        house.verification_status = 'VERIFIED'
+        house.verified_by = request.user
+        house.verified_at = timezone.now()
+        house.save(update_fields=['verification_status', 'verified_by', 'verified_at', 'updated_at'])
+        
+        # Log Audit
+        from core.models import log_audit
+        log_audit(
+            user=request.user,
+            action='VERIFY_HOUSE',
+            object_type='House',
+            object_id=str(house.pk),
+            details=f"Pendaftaran rumah {house.head_of_family} disetujui oleh admin.",
+            request=request
+        )
+        
+    messages.success(request, f"Rumah {house.head_of_family} berhasil diverifikasi.")
+    return redirect('core:house-detail', pk=house.pk)
+
+
+@admin_required
+def house_reject(request, pk):
+    """Menolak pendaftaran rumah oleh Admin dengan menyertakan alasan."""
+    from django.utils import timezone
+    house = get_object_or_404(House, pk=pk)
+    
+    if house.verification_status != 'PENDING':
+        messages.warning(request, f"Rumah {house.head_of_family} tidak sedang menunggu verifikasi.")
+        return redirect('core:house-detail', pk=house.pk)
+        
+    if request.method == 'POST':
+        reason = request.POST.get('rejection_reason', '').strip()
+        if not reason:
+            messages.error(request, 'Anda wajib menyertakan alasan penolakan.')
+            return redirect('core:house-detail', pk=house.pk)
+            
+        with transaction.atomic():
+            house.verification_status = 'REJECTED'
+            house.rejection_reason = reason
+            house.verified_by = request.user
+            house.verified_at = timezone.now()
+            house.save(update_fields=['verification_status', 'rejection_reason', 'verified_by', 'verified_at', 'updated_at'])
+            
+            # Log Audit
+            from core.models import log_audit
+            log_audit(
+                user=request.user,
+                action='REJECT_HOUSE',
+                object_type='House',
+                object_id=str(house.pk),
+                details=f"Pendaftaran rumah {house.head_of_family} ditolak oleh admin. Alasan: {reason}",
+                request=request
+            )
+            
+        messages.success(request, f"Pendaftaran rumah {house.head_of_family} ditolak.")
+    return redirect('core:house-detail', pk=house.pk)

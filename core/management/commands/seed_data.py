@@ -293,7 +293,7 @@ class Command(BaseCommand):
             service_period=period_ahmad, scheduled_date=date.today(), status='SCHEDULED'
         )
         WorkOrder.objects.create(
-            schedule=sched_ahmad, employee=emp_hendra, wo_number='WO-AHMAD-03',
+            schedule=sched_ahmad, employee=emp_sutrisno, wo_number='WO-AHMAD-03',
             start_time=timezone.now(),
             status='IN_PROGRESS'
         )
@@ -342,7 +342,7 @@ class Command(BaseCommand):
             service_period=period_nur, scheduled_date=date.today() + relativedelta(days=2), status='SCHEDULED'
         )
         WorkOrder.objects.create(
-            schedule=sched_nur, employee=emp_hendra, wo_number='WO-NUR-04',
+            schedule=sched_nur, employee=emp_sutrisno, wo_number='WO-NUR-04',
             status='ASSIGNED'
         )
         self.stdout.write('  [OK] Warga/House 4: warga4 / warga123 (Nurhalimah - ASSIGNED WO)')

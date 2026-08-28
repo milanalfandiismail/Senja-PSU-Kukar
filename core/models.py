@@ -78,6 +78,22 @@ class House(models.Model):
         max_digits=10, decimal_places=7, null=True, blank=True,
         verbose_name='Longitude'
     )
+    VERIFICATION_CHOICES = [
+        ('PENDING', 'Menunggu Verifikasi'),
+        ('VERIFIED', 'Terverifikasi'),
+        ('REJECTED', 'Ditolak'),
+    ]
+    verification_status = models.CharField(
+        max_length=20, choices=VERIFICATION_CHOICES, default='VERIFIED',
+        verbose_name='Status Verifikasi'
+    )
+    rejection_reason = models.TextField(blank=True, verbose_name='Alasan Penolakan')
+    verified_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='verified_houses', verbose_name='Diverifikasi Oleh'
+    )
+    verified_at = models.DateTimeField(null=True, blank=True, verbose_name='Waktu Verifikasi')
+
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='ACTIVE')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -121,6 +137,9 @@ class SepticTank(models.Model):
         ('GOOD', 'Baik'),
         ('FAIR', 'Cukup'),
         ('POOR', 'Buruk'),
+        ('REPAIR_NEEDED', 'Perlu Perbaikan'),
+        ('DAMAGED', 'Rusak'),
+        ('INACCESSIBLE', 'Tidak Dapat Diakses'),
     ]
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     house = models.OneToOneField(
@@ -136,7 +155,7 @@ class SepticTank(models.Model):
         verbose_name='Jenis Tangki'
     )
     condition = models.CharField(
-        max_length=10, choices=CONDITION_CHOICES, default='GOOD',
+        max_length=20, choices=CONDITION_CHOICES, default='GOOD',
         verbose_name='Kondisi'
     )
     construction_year = models.PositiveIntegerField(
@@ -168,6 +187,14 @@ class AuditLog(models.Model):
         ('UPDATE_EMPLOYEE', 'Perbarui Data Petugas'),
         ('DISABLE_EMPLOYEE', 'Nonaktifkan Petugas'),
         ('ENABLE_EMPLOYEE', 'Aktifkan Petugas'),
+        ('CREATE_HOUSE', 'Pendaftaran Rumah'),
+        ('UPDATE_HOUSE', 'Perbarui Data Rumah'),
+        ('VERIFY_HOUSE', 'Verifikasi Rumah'),
+        ('REJECT_HOUSE', 'Penolakan Rumah'),
+        ('CREATE_PAYMENT', 'Pengajuan Pembayaran'),
+        ('UPLOAD_PAYMENT_PROOF', 'Unggah Bukti Pembayaran'),
+        ('VERIFY_PAYMENT', 'Verifikasi Pembayaran'),
+        ('REJECT_PAYMENT', 'Penolakan Pembayaran'),
         ('LOGIN', 'Login Pengguna'),
         ('LOGOUT', 'Logout Pengguna'),
     ]

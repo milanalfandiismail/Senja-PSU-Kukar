@@ -275,6 +275,102 @@ class RBACPermissionsTest(TestCase):
         self.assertContains(response, 'TEST_ACTION')
         self.assertContains(response, 'Test details')
 
+    def test_customer_create_house_is_pending(self):
+        new_cust = User.objects.create_user(username='new_cust', password='password123', role='CUSTOMER')
+        self.client.login(username='new_cust', password='password123')
+        data = {
+            'head_of_family': 'Budi Santoso',
+            'family_name': 'Keluarga Budi',
+            'nik': '6401012001010001',
+            'phone': '08123456789',
+            'email': 'budi@email.com',
+            'address': 'Jl. Melati No. 10',
+            'house_number': '10',
+            'rt': '01',
+            'rw': '01',
+            'kelurahan': 'Kelurahan Panji',
+            'kecamatan': 'Tenggarong',
+            'kabupaten': 'Kabupaten Kutai Kartanegara',
+            'provinsi': 'Kalimantan Timur',
+        }
+        response = self.client.post('/rumah/tambah/', data=data)
+        self.assertEqual(response.status_code, 302)
+        house = House.objects.get(nik='6401012001010001')
+        self.assertEqual(house.verification_status, 'PENDING')
+        self.assertEqual(house.user, new_cust)
+
+    def test_admin_verify_house(self):
+        self.house1.verification_status = 'PENDING'
+        self.house1.save()
+        self.client.login(username='admin_perm', password='password123')
+        response = self.client.get(f'/rumah/{self.house1.pk}/verifikasi/')
+        self.assertEqual(response.status_code, 302)
+        self.house1.refresh_from_db()
+        self.assertEqual(self.house1.verification_status, 'VERIFIED')
+        self.assertEqual(self.house1.verified_by, self.admin)
+
+    def test_admin_reject_house(self):
+        self.house1.verification_status = 'PENDING'
+        self.house1.save()
+        self.client.login(username='admin_perm', password='password123')
+        response = self.client.post(f'/rumah/{self.house1.pk}/tolak/', {'rejection_reason': 'Data tidak valid'})
+        self.assertEqual(response.status_code, 302)
+        self.house1.refresh_from_db()
+        self.assertEqual(self.house1.verification_status, 'REJECTED')
+        self.assertEqual(self.house1.rejection_reason, 'Data tidak valid')
+
+    def test_non_admin_cannot_verify_house(self):
+        self.house1.verification_status = 'PENDING'
+        self.house1.save()
+        self.client.login(username='cust_perm', password='password123')
+        response = self.client.get(f'/rumah/{self.house1.pk}/verifikasi/')
+        self.assertEqual(response.status_code, 403)
+        
+        response_reject = self.client.post(f'/rumah/{self.house1.pk}/tolak/', {'rejection_reason': 'Data tidak valid'})
+        self.assertEqual(response_reject.status_code, 403)
+
+    def test_customer_update_house_resets_verification_status(self):
+        self.client.login(username='cust_perm', password='password123')
+        data = {
+            'head_of_family': 'Ahmad Fauzi Update',
+            'family_name': 'Keluarga Ahmad',
+            'nik': '6401012001010002',
+            'phone': '08123456789',
+            'email': 'ahmad@email.com',
+            'address': 'Jl. Kenanga No. 22 Baru',
+            'house_number': '22B',
+            'rt': '02',
+            'rw': '01',
+            'kelurahan': 'Kelurahan Panji',
+            'kecamatan': 'Tenggarong',
+            'kabupaten': 'Kabupaten Kutai Kartanegara',
+            'provinsi': 'Kalimantan Timur',
+        }
+        response = self.client.post(f'/rumah/{self.house1.pk}/edit/', data=data)
+        self.assertEqual(response.status_code, 302)
+        self.house1.refresh_from_db()
+        self.assertEqual(self.house1.head_of_family, 'Ahmad Fauzi Update')
+        self.assertEqual(self.house1.verification_status, 'PENDING')
+
+    def test_customer_cannot_update_other_house(self):
+        # house2 belongs to other user
+        self.client.login(username='cust_perm', password='password123')
+        data = {
+            'head_of_family': 'Hacker Update',
+            'nik': '6401012001010003',
+            'address': 'Jl. Hack No. 99',
+            'rt': '02',
+            'rw': '01',
+            'kelurahan': 'Kelurahan Panji',
+            'kecamatan': 'Tenggarong',
+            'kabupaten': 'Kabupaten Kutai Kartanegara',
+            'provinsi': 'Kalimantan Timur',
+        }
+        response = self.client.post(f'/rumah/{self.house2.pk}/edit/', data=data)
+        self.assertEqual(response.status_code, 403)
+
+
+
 
 
 

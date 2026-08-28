@@ -79,7 +79,7 @@
                   <button type="submit" class="btn btn-primary btn-xs">Mulai</button>
                 </form>
               {% elif wo.status == 'IN_PROGRESS' or wo.status == 'REJECTED' %}
-                <a href="{% url 'scheduling:evidence-create' wo.pk %}" class="btn btn-warning btn-xs">Upload Bukti</a>
+                <a href="{% url 'scheduling:workorder-detail' wo.pk %}" class="btn btn-warning btn-xs">Upload Bukti</a>
               {% endif %}
             </td>
           </tr>

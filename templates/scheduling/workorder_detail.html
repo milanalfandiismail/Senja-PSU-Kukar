@@ -46,19 +46,80 @@
     <div class="card mb-4 border-danger" style="border: 1px solid var(--red-200); background-color: #fffafb;">
       <div class="card-header bg-danger text-white"><span class="card-title text-danger"><i class="bi bi-exclamation-triangle-fill"></i> Pekerjaan Ditolak oleh Admin</span></div>
       <div class="card-body">
-        <p class="mb-3"><strong>Alasan Penolakan:</strong></p>
+        <p class="mb-2"><strong>Alasan Penolakan:</strong></p>
         <blockquote style="border-left: 4px solid var(--red-500); padding-left: 15px; margin: 0 0 15px 0; font-style: italic; color: var(--slate-700);">
           {{ wo.rejection_reason|default:"Tidak ada alasan spesifik yang diberikan." }}
         </blockquote>
-        {% if request.user.role == 'EMPLOYEE' and wo.employee.user == request.user %}
-        <a href="{% url 'scheduling:evidence-create' wo.pk %}" class="btn btn-primary w-full"><i class="bi bi-upload"></i> Unggah Ulang Bukti & Submit</a>
-        {% endif %}
+      </div>
+    </div>
+    
+    {% if request.user.role == 'EMPLOYEE' %}
+    <div class="card mb-4">
+      <div class="card-header"><span class="card-title">Unggah Ulang Bukti & Laporan</span></div>
+      <div class="card-body">
+        <form method="post" action="{% url 'scheduling:evidence-create' wo.pk %}" enctype="multipart/form-data">
+          {% csrf_token %}
+          
+          <div class="form-group mb-3">
+            <label class="form-label font-semibold">Foto Sebelum Pengerjaan *</label>
+            <input type="file" name="photo_before" class="form-control" accept="image/*" required />
+          </div>
+          
+          <div class="form-group mb-3">
+            <label class="form-label font-semibold">Foto Saat Pengerjaan *</label>
+            <input type="file" name="photo_during" class="form-control" accept="image/*" required />
+          </div>
+          
+          <div class="form-group mb-3">
+            <label class="form-label font-semibold">Foto Sesudah Pengerjaan *</label>
+            <input type="file" name="photo_after" class="form-control" accept="image/*" required />
+          </div>
+          
+          <div class="form-grid form-grid-2 mb-3" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 15px;">
+            <div class="form-group">
+              <label class="form-label font-semibold">Volume Tinja (m³) *</label>
+              <input type="number" name="volume_m3" class="form-control" step="0.01" min="0.10" max="20.00" value="3.00" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label font-semibold">Kondisi Tangki Septik *</label>
+              <select name="condition" class="form-select" required style="height: 38px;">
+                {% for val, label in conditions %}
+                  <option value="{{ val }}" {% if wo.schedule.service_period.septic_tank.condition == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+          
+          <div class="form-group mb-3">
+            <label class="form-label font-semibold">Tanda Tangan Pemilik</label>
+            <input type="file" name="signature" class="form-control" accept="image/*" />
+          </div>
+          
+          <div class="form-grid form-grid-2 mb-3" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 15px;">
+            <div class="form-group">
+              <label class="form-label font-semibold">Latitude GPS (Opsional)</label>
+              <input type="number" name="latitude" class="form-control" step="0.0000001" placeholder="-0.5000" />
+            </div>
+            <div class="form-group">
+              <label class="form-label font-semibold">Longitude GPS (Opsional)</label>
+              <input type="number" name="longitude" class="form-control" step="0.0000001" placeholder="117.1000" />
+            </div>
+          </div>
+          
+          <div class="form-group mb-3">
+            <label class="form-label font-semibold">Catatan Petugas</label>
+            <textarea name="notes" class="form-control" rows="2" placeholder="Catatan hasil pengerjaan, kendala lapangan, dll."></textarea>
+          </div>
+          
+          <button type="submit" class="btn btn-primary w-full" style="font-weight: 600;"><i class="bi bi-upload"></i> Kirim Laporan & Selesaikan Tugas</button>
+        </form>
       </div>
     </div>
     {% endif %}
+    {% endif %}
 
     <!-- Panel Kontrol untuk Staf Lapangan -->
-    {% if request.user.role == 'EMPLOYEE' and wo.employee.user == request.user %}
+    {% if request.user.role == 'EMPLOYEE' %}
       {% if wo.status == 'ASSIGNED' %}
       <div class="card mb-4">
         <div class="card-header"><span class="card-title">Mulai Pekerjaan</span></div>
@@ -72,10 +133,64 @@
       </div>
       {% elif wo.status == 'IN_PROGRESS' %}
       <div class="card mb-4">
-        <div class="card-header"><span class="card-title">Kirim Hasil Pekerjaan</span></div>
+        <div class="card-header"><span class="card-title">Kirim Hasil Pekerjaan Lapangan</span></div>
         <div class="card-body">
-          <p class="text-muted mb-3">Pekerjaan sedang berlangsung. Jika penyedotan telah selesai, klik tombol di bawah untuk mengunggah 3 foto bukti dan tanda tangan.</p>
-          <a href="{% url 'scheduling:evidence-create' wo.pk %}" class="btn btn-primary w-full"><i class="bi bi-upload"></i> Unggah Bukti & Selesaikan</a>
+          <form method="post" action="{% url 'scheduling:evidence-create' wo.pk %}" enctype="multipart/form-data">
+            {% csrf_token %}
+            
+            <div class="form-group mb-3">
+              <label class="form-label font-semibold">Foto Sebelum Pengerjaan *</label>
+              <input type="file" name="photo_before" class="form-control" accept="image/*" required />
+            </div>
+            
+            <div class="form-group mb-3">
+              <label class="form-label font-semibold">Foto Saat Pengerjaan *</label>
+              <input type="file" name="photo_during" class="form-control" accept="image/*" required />
+            </div>
+            
+            <div class="form-group mb-3">
+              <label class="form-label font-semibold">Foto Sesudah Pengerjaan *</label>
+              <input type="file" name="photo_after" class="form-control" accept="image/*" required />
+            </div>
+            
+            <div class="form-grid form-grid-2 mb-3" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 15px;">
+              <div class="form-group">
+                <label class="form-label font-semibold">Volume Tinja (m³) *</label>
+                <input type="number" name="volume_m3" class="form-control" step="0.01" min="0.10" max="20.00" value="3.00" required />
+              </div>
+              <div class="form-group">
+                <label class="form-label font-semibold">Kondisi Tangki Septik *</label>
+                <select name="condition" class="form-select" required style="height: 38px;">
+                  {% for val, label in conditions %}
+                    <option value="{{ val }}" {% if wo.schedule.service_period.septic_tank.condition == val %}selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+            </div>
+            
+            <div class="form-group mb-3">
+              <label class="form-label font-semibold">Tanda Tangan Pemilik</label>
+              <input type="file" name="signature" class="form-control" accept="image/*" />
+            </div>
+            
+            <div class="form-grid form-grid-2 mb-3" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 15px;">
+              <div class="form-group">
+                <label class="form-label font-semibold">Latitude GPS (Opsional)</label>
+                <input type="number" name="latitude" class="form-control" step="0.0000001" placeholder="-0.5000" />
+              </div>
+              <div class="form-group">
+                <label class="form-label font-semibold">Longitude GPS (Opsional)</label>
+                <input type="number" name="longitude" class="form-control" step="0.0000001" placeholder="117.1000" />
+              </div>
+            </div>
+            
+            <div class="form-group mb-3">
+              <label class="form-label font-semibold">Catatan Petugas</label>
+              <textarea name="notes" class="form-control" rows="2" placeholder="Catatan hasil pengerjaan, kendala lapangan, dll."></textarea>
+            </div>
+            
+            <button type="submit" class="btn btn-primary w-full" style="font-weight: 600;"><i class="bi bi-upload"></i> Kirim Laporan & Selesaikan Tugas</button>
+          </form>
         </div>
       </div>
       {% elif wo.status == 'SUBMITTED' %}
@@ -148,6 +263,7 @@
       <div class="card-body">
         <div class="info-grid">
           <div class="info-item"><div class="info-label">Waktu Pencatatan</div><div class="info-value">{{ ev.recorded_at|date:"d M Y H:i" }}</div></div>
+          <div class="info-item"><div class="info-label">Kondisi Tangki Septik</div><div class="info-value font-semibold">{{ wo.schedule.service_period.septic_tank.get_condition_display }}</div></div>
           {% if ev.latitude %}<div class="info-item"><div class="info-label">Koordinat GPS</div><div class="info-value">{{ ev.latitude }}, {{ ev.longitude }}</div></div>{% endif %}
           {% if ev.notes %}<div class="info-item" style="grid-column:1/-1;"><div class="info-label">Catatan Petugas</div><div class="info-value">{{ ev.notes }}</div></div>{% endif %}
         </div>

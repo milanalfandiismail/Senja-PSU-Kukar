@@ -41,6 +41,10 @@ def dashboard_index(request):
                 status__in=['PENDING', 'SCHEDULED']
             ).order_by('scheduled_date')
             
+        from django.conf import settings
+        whatsapp_number = getattr(settings, 'ADMIN_WHATSAPP_NUMBER', '6281234567890')
+        payments = Payment.objects.filter(user=request.user).select_related('invoice', 'service_plan').order_by('-paid_at')
+
         return render(request, 'dashboard/customer_dashboard.html', {
             'house': house,
             'periods': periods,
@@ -50,6 +54,8 @@ def dashboard_index(request):
             'active_period': active_period,
             'upcoming_schedules': upcoming_schedules,
             'today': timezone.now().date(),
+            'whatsapp_number': whatsapp_number,
+            'payments': payments[:10],
         })
         
     # ── 2. STAFF DASHBOARD ─────────────────────────────────────────────────────

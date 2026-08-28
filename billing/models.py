@@ -238,6 +238,18 @@ class Payment(models.Model):
     verified_by = models.CharField(
         max_length=100, blank=True, verbose_name='Diverifikasi Oleh'
     )
+    proof_image = models.ImageField(
+        upload_to='payments/', null=True, blank=True, verbose_name='Bukti Pembayaran'
+    )
+    user = models.ForeignKey(
+        'core.User', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='payments', verbose_name='Pengguna'
+    )
+    service_plan = models.ForeignKey(
+        ServicePlan, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='payments', verbose_name='Paket Layanan'
+    )
+    rejection_reason = models.TextField(blank=True, verbose_name='Alasan Penolakan')
     status = models.CharField(
         max_length=20, choices=STATUS_CHOICES, default='PENDING',
         verbose_name='Status'

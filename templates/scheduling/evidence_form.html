@@ -26,10 +26,18 @@
             <input type="file" name="photo_after" class="form-control" accept="image/*" required />
           </div>
         </div>
-        <div class="form-grid form-grid-2">
+        <div class="form-grid form-grid-3">
           <div class="form-group">
             <label class="form-label">Volume Tinja yang Disedot (m³) *</label>
             <input type="number" name="volume_m3" class="form-control" step="0.01" min="0.10" max="20.00" value="3.00" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Kondisi Tangki Septik *</label>
+            <select name="condition" class="form-select" required>
+              {% for val, label in conditions %}
+                <option value="{{ val }}" {% if wo.schedule.service_period.septic_tank.condition == val %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
           </div>
           <div class="form-group">
             <label class="form-label">Tanda Tangan Pemilik</label>

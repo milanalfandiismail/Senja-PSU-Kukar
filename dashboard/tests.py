@@ -32,3 +32,10 @@ class RoleDashboardTest(TestCase):
         response = self.client.get(reverse('dashboard:index'))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Sistem Layanan Sedot Tinja Terjadwal')
+
+    def test_customer_dashboard_contains_whatsapp_and_payments(self):
+        self.client.login(username='cust_dash', password='password123')
+        response = self.client.get(reverse('dashboard:index'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, '6281234567890')
+        self.assertContains(response, 'Riwayat Pengajuan Pembayaran')
