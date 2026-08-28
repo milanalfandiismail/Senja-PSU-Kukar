@@ -92,22 +92,44 @@ class Customer(models.Model):
 
 
 class House(models.Model):
-    """Data rumah yang terdaftar dalam sistem."""
+    """Data rumah yang terdaftar dalam sistem (terpadu dengan data masyarakat & wilayah)."""
     STATUS_CHOICES = [
         ('ACTIVE', 'Aktif'),
         ('INACTIVE', 'Tidak Aktif'),
     ]
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    
+    # Relasi lama (sementara dibuat nullable untuk migrasi/stubs kompatibilitas)
     customer = models.ForeignKey(
         Customer, on_delete=models.PROTECT, related_name='houses',
-        verbose_name='Pemilik'
+        verbose_name='Pemilik (Deprecated)', null=True, blank=True
     )
     area = models.ForeignKey(
         Area, on_delete=models.PROTECT, related_name='houses',
-        verbose_name='Wilayah RT/RW'
+        verbose_name='Wilayah RT/RW (Deprecated)', null=True, blank=True
     )
-    house_number = models.CharField(max_length=20, blank=True, verbose_name='No. Rumah')
+
+    # Identitas Kepala Keluarga / Warga
+    head_of_family = models.CharField(max_length=150, verbose_name='Nama Kepala Keluarga / Pemilik', default='')
+    family_name = models.CharField(max_length=150, blank=True, verbose_name='Nama Keluarga', default='')
+    nik = models.CharField(max_length=16, blank=True, verbose_name='NIK Kepala Keluarga', default='')
+    phone = models.CharField(max_length=20, verbose_name='No. Telepon / WhatsApp', default='')
+    email = models.EmailField(blank=True, verbose_name='Email', default='')
+    user = models.OneToOneField(
+        User, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='house', verbose_name='Akun Pengguna'
+    )
+
+    # Lokasi & Wilayah Administratif
+    house_number = models.CharField(max_length=20, blank=True, verbose_name='No. Rumah', default='')
     address = models.TextField(verbose_name='Alamat Lengkap')
+    rt = models.CharField(max_length=10, verbose_name='RT', default='01')
+    rw = models.CharField(max_length=10, verbose_name='RW', default='01')
+    kelurahan = models.CharField(max_length=100, default='Kelurahan Panji', verbose_name='Kelurahan / Desa')
+    kecamatan = models.CharField(max_length=100, default='Tenggarong', verbose_name='Kecamatan')
+    kabupaten = models.CharField(max_length=100, default='Kabupaten Kutai Kartanegara', verbose_name='Kabupaten / Kota')
+    provinsi = models.CharField(max_length=100, default='Kalimantan Timur', verbose_name='Provinsi')
+
     latitude = models.DecimalField(
         max_digits=10, decimal_places=7, null=True, blank=True,
         verbose_name='Latitude'
@@ -123,14 +145,29 @@ class House(models.Model):
     class Meta:
         verbose_name = 'Rumah'
         verbose_name_plural = 'Rumah'
-        ordering = ['area', 'address']
+        ordering = ['rt', 'rw', 'address']
 
     def __str__(self):
-        return f"{self.address} ({self.area})"
+        return f"{self.address} ({self.area_display})"
+
+    @property
+    def area_display(self):
+        return f"RT {self.rt}/RW {self.rw}, {self.kelurahan}"
+
+    @property
+    def full_address_display(self):
+        return f"{self.address}, RT {self.rt}/RW {self.rw}, {self.kelurahan}, {self.kecamatan}"
+
+    @property
+    def owner_display(self):
+        if self.nik:
+            return f"{self.head_of_family} ({self.nik})"
+        return self.head_of_family
 
     @property
     def has_septic_tank(self):
         return hasattr(self, 'septic_tank')
+
 
 
 class SepticTank(models.Model):

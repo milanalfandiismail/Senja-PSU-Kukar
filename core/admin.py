@@ -38,11 +38,12 @@ class SepticTankInline(admin.StackedInline):
 
 @admin.register(House)
 class HouseAdmin(admin.ModelAdmin):
-    list_display = ['address', 'customer', 'area', 'status']
-    list_filter = ['area', 'status']
-    search_fields = ['address', 'customer__name']
-    raw_id_fields = ['customer', 'area']
+    list_display = ['address', 'head_of_family', 'nik', 'phone', 'rt', 'rw', 'kelurahan', 'status']
+    list_filter = ['status', 'kelurahan', 'rt', 'rw']
+    search_fields = ['address', 'head_of_family', 'nik', 'phone', 'rt', 'rw', 'kelurahan']
+    raw_id_fields = ['user']
     inlines = [SepticTankInline]
+
 
 
 @admin.register(SepticTank)
