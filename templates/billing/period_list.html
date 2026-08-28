@@ -55,7 +55,7 @@
             <div style="font-size:11.5px; margin-bottom:4px;">Rp{{ p.paid_amount|floatformat:0 }} / Rp{{ p.total_amount|floatformat:0 }}</div>
             <div class="progress-bar-wrap">
               {% if p.total_amount > 0 %}
-              <div class="progress-bar-fill" style="width:{% widthratio p.paid_amount p.total_amount 100 %}%;"></div>
+              <div class="progress-bar-fill" data-pct="{% widthratio p.paid_amount p.total_amount 100 %}"></div>
               {% endif %}
             </div>
           </td>
@@ -89,4 +89,10 @@
   </div>
   {% endif %}
 </div>
+
+<script>
+  document.querySelectorAll('.progress-bar-fill[data-pct]').forEach(function(el) {
+    el.style.width = el.getAttribute('data-pct') + '%';
+  });
+</script>
 {% endblock %}
