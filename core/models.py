@@ -154,3 +154,60 @@ class SepticTank(models.Model):
 
     def __str__(self):
         return f"ST — {self.house.address}"
+
+
+class AuditLog(models.Model):
+    ACTION_CHOICES = [
+        ('CREATE_WORK', 'Pembuatan Work Order'),
+        ('START_WORK', 'Mulai Pengerjaan'),
+        ('UPLOAD_ATTACHMENT', 'Unggah Bukti Pekerjaan'),
+        ('SUBMIT_WORK', 'Pengajuan Verifikasi Pekerjaan'),
+        ('VERIFY_WORK', 'Verifikasi Selesai Pekerjaan'),
+        ('REJECT_WORK', 'Penolakan Pekerjaan'),
+        ('CREATE_EMPLOYEE', 'Tambah Petugas Baru'),
+        ('UPDATE_EMPLOYEE', 'Perbarui Data Petugas'),
+        ('DISABLE_EMPLOYEE', 'Nonaktifkan Petugas'),
+        ('ENABLE_EMPLOYEE', 'Aktifkan Petugas'),
+        ('LOGIN', 'Login Pengguna'),
+        ('LOGOUT', 'Logout Pengguna'),
+    ]
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='audit_logs')
+    action = models.CharField(max_length=30, choices=ACTION_CHOICES)
+    object_type = models.CharField(max_length=50, blank=True)
+    object_id = models.CharField(max_length=50, blank=True)
+    details = models.TextField(blank=True)
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'Log Audit'
+        verbose_name_plural = 'Log Audit'
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.action} oleh {self.user} - {self.created_at}"
+
+
+def log_audit(user, action, object_type='', object_id='', details='', request=None):
+    ip_addr = None
+    if request:
+        x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
+        if x_forwarded_for:
+            ip_addr = x_forwarded_for.split(',')[0].strip()
+        else:
+            ip_addr = request.META.get('REMOTE_ADDR')
+    
+    # Handle lazy evaluation/anonymous user
+    if user and user.is_anonymous:
+        user = None
+
+    return AuditLog.objects.create(
+        user=user,
+        action=action,
+        object_type=object_type,
+        object_id=str(object_id) if object_id else '',
+        details=details,
+        ip_address=ip_addr
+    )
+

@@ -20,6 +20,7 @@ class Employee(models.Model):
         related_name='employee', verbose_name='Akun Pengguna'
     )
     name = models.CharField(max_length=150, verbose_name='Nama Lengkap')
+    employee_code = models.CharField(max_length=20, unique=True, null=True, blank=True, verbose_name='ID Petugas')
     phone = models.CharField(max_length=20, verbose_name='No. Telepon')
     employee_role = models.CharField(
         max_length=20, choices=ROLE_CHOICES, default='FIELD',

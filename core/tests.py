@@ -1,6 +1,7 @@
 from django.test import TestCase
 from django.contrib.auth import get_user_model
-from core.models import House, SepticTank
+from core.models import House, SepticTank, AuditLog
+
 
 # Patch Django's Context.__copy__ for Python 3.14 compatibility
 from django.template.context import Context
@@ -174,4 +175,26 @@ class HouseViewsTest(TestCase):
         # Test /wilayah/ -> /rumah/
         response_wilayah = self.client.get('/wilayah/')
         self.assertRedirects(response_wilayah, '/rumah/', status_code=302, target_status_code=200)
+
+
+class RBACModelSchemaTest(TestCase):
+    def test_user_role_properties(self):
+        admin = User.objects.create_user(username='admin_test', role='ADMIN')
+        staff = User.objects.create_user(username='staff_test', role='EMPLOYEE')
+        cust = User.objects.create_user(username='cust_test', role='CUSTOMER')
+        self.assertTrue(admin.is_admin)
+        self.assertTrue(staff.is_field_employee)
+        self.assertTrue(cust.is_customer_user)
+
+    def test_audit_log_creation(self):
+        admin = User.objects.create_user(username='admin_log', role='ADMIN')
+        log = AuditLog.objects.create(
+            user=admin,
+            action='VERIFY_WORK',
+            object_type='WorkOrder',
+            object_id='WO-001',
+            details='Pekerjaan diverifikasi'
+        )
+        self.assertEqual(str(log.action), 'VERIFY_WORK')
+
 
