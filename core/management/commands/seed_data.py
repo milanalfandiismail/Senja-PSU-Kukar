@@ -1,4 +1,4 @@
-﻿"""
+"""
 Management command untuk seed data awal sistem Senja PSU Kukar.
 Membuat: ServicePlan default, Area, Customer dummy, House, SepticTank, dan ServicePeriod.
 """
@@ -117,9 +117,18 @@ class Command(BaseCommand):
                 defaults={
                     'house_number': data['house_number'],
                     'address': data['address'],
+                    'head_of_family': customer.name,
+                    'family_name': f"Keluarga {customer.name}",
+                    'nik': customer.nik,
+                    'phone': customer.phone,
+                    'email': customer.email,
+                    'rt': data['area'].rt,
+                    'rw': data['area'].rw,
+                    'kelurahan': data['area'].kelurahan,
                     'status': 'ACTIVE',
                 }
             )
+
 
             st, _ = SepticTank.objects.get_or_create(
                 house=house,

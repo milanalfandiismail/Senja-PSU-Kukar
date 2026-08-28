@@ -2,7 +2,16 @@ from django.test import TestCase
 from django.contrib.auth import get_user_model
 from core.models import House, Customer, Area, SepticTank
 
+# Patch Django's Context.__copy__ for Python 3.14 compatibility
+from django.template.context import Context
+def patched_copy(self):
+    new_context = Context()
+    new_context.dicts = self.dicts[:]
+    return new_context
+Context.__copy__ = patched_copy
+
 User = get_user_model()
+
 
 
 class HouseModelTest(TestCase):
@@ -64,3 +73,109 @@ class HouseModelTest(TestCase):
         )
         self.assertTrue(self.house.has_septic_tank)
         self.assertEqual(st.house, self.house)
+
+
+class HouseViewsTest(TestCase):
+    def setUp(self):
+        self.admin_user = User.objects.create_superuser(username='admin1', password='adminpassword')
+        self.user = User.objects.create_user(username='warga2', password='password123')
+        self.area = Area.objects.create(kelurahan='Kelurahan Panji', rt='02', rw='01', status='ACTIVE')
+        self.customer = Customer.objects.create(nik='6401012001010003', name='Ahmad Fauzi', phone='08123456780', status='ACTIVE')
+        self.house = House.objects.create(
+            customer=self.customer,
+            area=self.area,
+            head_of_family='Ahmad Fauzi',
+            nik='6401012001010003',
+            phone='08123456780',
+            address='Jl. Kenanga No. 22',
+            house_number='22',
+            rt='02',
+            rw='01',
+            kelurahan='Kelurahan Panji',
+            status='ACTIVE'
+        )
+
+
+    def test_house_list_view(self):
+        """Memastikan HouseListView dapat diakses setelah login, menampilkan data, dan mendukung filter/search."""
+        self.client.login(username='admin1', password='adminpassword')
+        response = self.client.get('/rumah/')
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Ahmad Fauzi')
+        self.assertContains(response, 'Jl. Kenanga No. 22')
+
+        # Test search
+        response_search = self.client.get('/rumah/?q=Ahmad')
+        self.assertContains(response_search, 'Ahmad Fauzi')
+        response_no_match = self.client.get('/rumah/?q=Budi')
+        self.assertNotContains(response_no_match, 'Ahmad Fauzi')
+
+    def test_house_detail_view(self):
+        """Memastikan HouseDetailView menampilkan informasi lengkap Rumah."""
+        self.client.login(username='admin1', password='adminpassword')
+        response = self.client.get(f'/rumah/{self.house.pk}/')
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Ahmad Fauzi')
+        self.assertContains(response, '6401012001010003')
+
+    def test_house_create_view(self):
+        """Memastikan HouseCreateView berhasil menyimpan data Rumah baru."""
+        self.client.login(username='admin1', password='adminpassword')
+        data = {
+            'head_of_family': 'Nurhalimah',
+            'family_name': 'Keluarga Nurhalimah',
+            'nik': '6401012001010004',
+            'phone': '08123456788',
+            'email': 'nur@email.com',
+            'address': 'Jl. Dahlia No. 7',
+            'house_number': '7',
+            'rt': '03',
+            'rw': '02',
+            'kelurahan': 'Kelurahan Panji',
+            'kecamatan': 'Tenggarong',
+            'kabupaten': 'Kabupaten Kutai Kartanegara',
+            'provinsi': 'Kalimantan Timur',
+            'status': 'ACTIVE'
+        }
+        response = self.client.post('/rumah/tambah/', data=data)
+        # Seharusnya redirect ke house-list setelah sukses
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(House.objects.filter(head_of_family='Nurhalimah').exists())
+
+    def test_house_update_view(self):
+        """Memastikan HouseUpdateView berhasil memperbarui data Rumah."""
+        self.client.login(username='admin1', password='adminpassword')
+        data = {
+            'head_of_family': 'Ahmad Fauzi Update',
+            'family_name': 'Keluarga Ahmad',
+            'nik': '6401012001010003',
+            'phone': '08123456780',
+            'email': 'ahmad@email.com',
+            'address': 'Jl. Kenanga No. 22 Baru',
+            'house_number': '22B',
+            'rt': '02',
+            'rw': '01',
+            'kelurahan': 'Kelurahan Panji',
+            'kecamatan': 'Tenggarong',
+            'kabupaten': 'Kabupaten Kutai Kartanegara',
+            'provinsi': 'Kalimantan Timur',
+            'status': 'ACTIVE'
+        }
+        response = self.client.post(f'/rumah/{self.house.pk}/edit/', data=data)
+        self.assertEqual(response.status_code, 302)
+        self.house.refresh_from_db()
+        self.assertEqual(self.house.head_of_family, 'Ahmad Fauzi Update')
+        self.assertEqual(self.house.address, 'Jl. Kenanga No. 22 Baru')
+
+    def test_legacy_redirects(self):
+        """Memastikan URL lama (masyarakat & wilayah) diarahkan ke URL rumah."""
+        self.client.login(username='admin1', password='adminpassword')
+        
+        # Test /masyarakat/ -> /rumah/
+        response_masyarakat = self.client.get('/masyarakat/')
+        self.assertRedirects(response_masyarakat, '/rumah/', status_code=302, target_status_code=200)
+
+        # Test /wilayah/ -> /rumah/
+        response_wilayah = self.client.get('/wilayah/')
+        self.assertRedirects(response_wilayah, '/rumah/', status_code=302, target_status_code=200)
+

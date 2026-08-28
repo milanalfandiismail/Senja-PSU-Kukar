@@ -41,8 +41,20 @@
         <tr>
           <td class="text-muted text-sm">{{ forloop.counter }}</td>
           <td><a href="{% url 'core:house-detail' house.pk %}" class="font-semibold">{{ house.address|truncatechars:35 }}</a></td>
-          <td><a href="{% url 'core:customer-detail' house.customer.pk %}">{{ house.customer.name }}</a></td>
-          <td class="text-sm">RT {{ house.area.rt }}/RW {{ house.area.rw }}</td>
+          <td>
+            {% if house.customer %}
+              <a href="{% url 'core:customer-detail' house.customer.pk %}">{{ house.customer.name }}</a>
+            {% else %}
+              {{ house.head_of_family }}
+            {% endif %}
+          </td>
+          <td class="text-sm">
+            {% if house.area %}
+              RT {{ house.area.rt }}/RW {{ house.area.rw }}
+            {% else %}
+              RT {{ house.rt }}/RW {{ house.rw }}
+            {% endif %}
+          </td>
           <td>
             {% if house.has_septic_tank %}
               <span class="badge badge-success">Ada</span>

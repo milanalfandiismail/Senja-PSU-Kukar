@@ -163,17 +163,22 @@ class HouseListView(LoginRequiredMixin, ListView):
     paginate_by = 20
 
     def get_queryset(self):
-        qs = House.objects.select_related(
-            'customer', 'area', 'septic_tank'
-        ).order_by('area', 'address')
+        qs = House.objects.select_related('septic_tank').order_by('rt', 'rw', 'address')
         q = self.request.GET.get('q', '')
         if q:
             qs = qs.filter(
-                Q(address__icontains=q) | Q(customer__name__icontains=q)
+                Q(address__icontains=q) |
+                Q(head_of_family__icontains=q) |
+                Q(nik__icontains=q) |
+                Q(phone__icontains=q)
             )
         area_id = self.request.GET.get('area', '')
         if area_id:
-            qs = qs.filter(area_id=area_id)
+            try:
+                area_obj = Area.objects.get(pk=area_id)
+                qs = qs.filter(rt=area_obj.rt, rw=area_obj.rw, kelurahan=area_obj.kelurahan)
+            except (Area.DoesNotExist, ValueError):
+                pass
         return qs
 
     def get_context_data(self, **kwargs):
@@ -190,9 +195,7 @@ class HouseDetailView(LoginRequiredMixin, DetailView):
     context_object_name = 'house'
 
     def get_queryset(self):
-        return House.objects.select_related(
-            'customer', 'area', 'septic_tank'
-        )
+        return House.objects.select_related('septic_tank')
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
@@ -206,7 +209,11 @@ class HouseDetailView(LoginRequiredMixin, DetailView):
 class HouseCreateView(LoginRequiredMixin, CreateView):
     model = House
     template_name = 'core/house_form.html'
-    fields = ['customer', 'area', 'house_number', 'address', 'latitude', 'longitude', 'status']
+    fields = [
+        'head_of_family', 'family_name', 'nik', 'phone', 'email', 'user',
+        'address', 'house_number', 'rt', 'rw', 'kelurahan', 'kecamatan',
+        'kabupaten', 'provinsi', 'latitude', 'longitude', 'status'
+    ]
     success_url = reverse_lazy('core:house-list')
 
     def form_valid(self, form):
@@ -222,7 +229,11 @@ class HouseCreateView(LoginRequiredMixin, CreateView):
 class HouseUpdateView(LoginRequiredMixin, UpdateView):
     model = House
     template_name = 'core/house_form.html'
-    fields = ['customer', 'area', 'house_number', 'address', 'latitude', 'longitude', 'status']
+    fields = [
+        'head_of_family', 'family_name', 'nik', 'phone', 'email', 'user',
+        'address', 'house_number', 'rt', 'rw', 'kelurahan', 'kecamatan',
+        'kabupaten', 'provinsi', 'latitude', 'longitude', 'status'
+    ]
 
     def get_success_url(self):
         return reverse_lazy('core:house-detail', kwargs={'pk': self.object.pk})
@@ -235,6 +246,23 @@ class HouseUpdateView(LoginRequiredMixin, UpdateView):
         ctx = super().get_context_data(**kwargs)
         ctx['title'] = f"Edit Rumah: {self.object.address}"
         return ctx
+
+
+# ── Legacy Redirects ──────────────────────────────────────────────────────────
+
+def legacy_masyarakat_redirect(request, pk=None, action=None):
+    messages.info(request, "Data Masyarakat sekarang dikelola langsung di dalam data Rumah.")
+    if pk:
+        house = House.objects.filter(customer_id=pk).first()
+        if house:
+            return redirect('core:house-detail', pk=house.pk)
+    return redirect('core:house-list')
+
+
+def legacy_wilayah_redirect(request, pk=None):
+    messages.info(request, "Data Wilayah sekarang dikelola langsung di dalam data Rumah.")
+    return redirect('core:house-list')
+
 
 
 # ── SepticTank ────────────────────────────────────────────────────────────────

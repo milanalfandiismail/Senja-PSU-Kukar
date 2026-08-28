@@ -8,16 +8,17 @@ urlpatterns = [
     path('auth/login/', views.login_view, name='login'),
     path('auth/logout/', views.logout_view, name='logout'),
 
-    # Customer
-    path('masyarakat/', views.CustomerListView.as_view(), name='customer-list'),
-    path('masyarakat/tambah/', views.CustomerCreateView.as_view(), name='customer-create'),
-    path('masyarakat/<uuid:pk>/', views.CustomerDetailView.as_view(), name='customer-detail'),
-    path('masyarakat/<uuid:pk>/edit/', views.CustomerUpdateView.as_view(), name='customer-update'),
+    # Customer (Redirected to House)
+    path('masyarakat/', views.legacy_masyarakat_redirect, name='customer-list'),
+    path('masyarakat/tambah/', views.legacy_masyarakat_redirect, name='customer-create'),
+    path('masyarakat/<uuid:pk>/', views.legacy_masyarakat_redirect, name='customer-detail'),
+    path('masyarakat/<uuid:pk>/edit/', views.legacy_masyarakat_redirect, name='customer-update'),
 
-    # Area
-    path('wilayah/', views.AreaListView.as_view(), name='area-list'),
-    path('wilayah/tambah/', views.AreaCreateView.as_view(), name='area-create'),
-    path('wilayah/<uuid:pk>/edit/', views.AreaUpdateView.as_view(), name='area-update'),
+    # Area (Redirected to House)
+    path('wilayah/', views.legacy_wilayah_redirect, name='area-list'),
+    path('wilayah/tambah/', views.legacy_wilayah_redirect, name='area-create'),
+    path('wilayah/<uuid:pk>/edit/', views.legacy_wilayah_redirect, name='area-update'),
+
 
     # House
     path('rumah/', views.HouseListView.as_view(), name='house-list'),
