@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+
+{% block title %}Pekerjaan Saya{% endblock %}
+{% block nav_dashboard %}active{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-header-info">
+    <h1>Halo, {{ employee.name }} 👋</h1>
+    <p class="page-subtitle">Pekerjaan Lapangan Anda Hari Ini · {{ today|date:"d M Y" }}</p>
+  </div>
+</div>
+
+<!-- Stat Cards -->
+<div class="stats-grid" style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));">
+  <div class="stat-card card-info">
+    <div class="stat-value">{{ stats.assigned }}</div>
+    <div class="stat-label">Ditugaskan</div>
+  </div>
+  <div class="stat-card card-warning">
+    <div class="stat-value">{{ stats.in_progress }}</div>
+    <div class="stat-label">Sedang Dikerjakan</div>
+  </div>
+  <div class="stat-card card-violet">
+    <div class="stat-value">{{ stats.submitted }}</div>
+    <div class="stat-label">Menunggu Verifikasi</div>
+  </div>
+  <div class="stat-card card-success">
+    <div class="stat-value">{{ stats.verified }}</div>
+    <div class="stat-label">Selesai Diverifikasi</div>
+  </div>
+  <div class="stat-card card-danger">
+    <div class="stat-value">{{ stats.rejected }}</div>
+    <div class="stat-label">Ditolak</div>
+  </div>
+</div>
+
+<div class="grid-2 mt-4" style="align-items: start;">
+  <!-- Tugas Aktif (ASSIGNED / IN_PROGRESS / REJECTED) -->
+  <div class="card">
+    <div class="card-header bg-primary-light">
+      <span class="card-title"><i class="bi bi-list-task"></i> 🏃 Tugas Lapangan Aktif</span>
+    </div>
+    {% if assigned_wos %}
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>No. WO / Tanggal</th>
+            <th>Nama Warga / Alamat</th>
+            <th>Status</th>
+            <th>Aksi</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for wo in assigned_wos %}
+          <tr>
+            <td>
+              <a href="{% url 'scheduling:workorder-detail' wo.pk %}" class="font-semibold">{{ wo.wo_number }}</a>
+              <div class="text-xs text-muted">{{ wo.schedule.scheduled_date|date:"d M Y" }}</div>
+            </td>
+            <td>
+              <div class="font-semibold">{{ wo.schedule.service_period.septic_tank.house.head_of_family }}</div>
+              <div class="text-xs text-muted">{{ wo.schedule.service_period.septic_tank.house.address|truncatechars:35 }}</div>
+            </td>
+            <td>
+              {% if wo.status == 'ASSIGNED' %}
+                <span class="badge badge-info">Ditugaskan</span>
+              {% elif wo.status == 'IN_PROGRESS' %}
+                <span class="badge badge-warning">Sedang Dikerjakan</span>
+              {% elif wo.status == 'REJECTED' %}
+                <span class="badge badge-danger">Ditolak</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if wo.status == 'ASSIGNED' %}
+                <form method="post" action="{% url 'scheduling:workorder-start' wo.pk %}" style="display:inline;">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-primary btn-xs">Mulai</button>
+                </form>
+              {% elif wo.status == 'IN_PROGRESS' or wo.status == 'REJECTED' %}
+                <a href="{% url 'scheduling:evidence-create' wo.pk %}" class="btn btn-warning btn-xs">Upload Bukti</a>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty-state" style="padding: 40px 20px;">
+      <h3>Tidak Ada Tugas Aktif</h3>
+      <p class="text-muted">Semua tugas Anda telah selesai dikerjakan.</p>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Riwayat Tugas (SUBMITTED / VERIFIED) -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title"><i class="bi bi-clock-history"></i> 📜 Riwayat Laporan</span>
+    </div>
+    {% if submitted_wos %}
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>No. WO</th>
+            <th>Nama Warga</th>
+            <th>Volume</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for wo in submitted_wos %}
+          <tr>
+            <td><a href="{% url 'scheduling:workorder-detail' wo.pk %}" class="font-semibold">{{ wo.wo_number }}</a></td>
+            <td>
+              <div class="text-sm font-semibold">{{ wo.schedule.service_period.septic_tank.house.head_of_family }}</div>
+              <div class="text-xs text-muted">{{ wo.submitted_at|date:"d M Y H:i" }}</div>
+            </td>
+            <td class="text-sm">{{ wo.volume_m3|default:"-" }} m³</td>
+            <td>
+              {% if wo.status == 'SUBMITTED' %}
+                <span class="badge badge-warning">Menunggu</span>
+              {% elif wo.status == 'VERIFIED' %}
+                <span class="badge badge-success">Selesai</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty-state" style="padding: 40px 20px;">
+      <h3>Belum Ada Riwayat</h3>
+      <p class="text-muted">Anda belum menyelesaikan tugas penyedotan baru.</p>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

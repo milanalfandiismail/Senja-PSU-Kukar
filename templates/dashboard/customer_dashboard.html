@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard Saya{% endblock %}
+{% block nav_dashboard %}active{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-header-info">
+    <h1>Selamat Datang, {{ house.head_of_family|default:request.user.username }} 👋</h1>
+    <p class="page-subtitle">Sistem Layanan Sedot Tinja Terjadwal | {{ today|date:"d F Y" }}</p>
+  </div>
+</div>
+
+{% if not house %}
+<div class="card p-4">
+  <div class="empty-state">
+    <h3>Profil Rumah Belum Terdaftar</h3>
+    <p class="text-muted">Akun Anda belum ditautkan ke data Rumah manapun. Hubungi Admin kelurahan untuk mendaftarkan rumah Anda.</p>
+  </div>
+</div>
+{% else %}
+
+<!-- Billing & Service Stats -->
+<div class="stats-grid" style="grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); mb-4;">
+  <div class="stat-card card-info">
+    <div class="stat-icon"><i class="bi bi-house-door-fill" style="font-size:24px;"></i></div>
+    <div class="stat-value">{{ house.address }}</div>
+    <div class="stat-label">Alamat Rumah</div>
+    <div class="stat-sub">RT {{ house.rt }} / RW {{ house.rw }} · {{ house.kelurahan }}</div>
+  </div>
+
+  <div class="stat-card card-warning">
+    <div class="stat-icon"><i class="bi bi-credit-card-2-front-fill" style="font-size:24px;"></i></div>
+    <div class="stat-value">Rp{{ remaining_amount|floatformat:0 }}</div>
+    <div class="stat-label">Sisa Tagihan Belum Dibayar</div>
+    <div class="stat-sub">dari {{ unpaid_count }} tagihan belum lunas</div>
+  </div>
+
+  <div class="stat-card card-success">
+    <div class="stat-icon"><i class="bi bi-calendar-event-fill" style="font-size:24px;"></i></div>
+    <div class="stat-value">
+      {% if active_period %}
+        {{ active_period.service_due_date|date:"d M Y" }}
+      {% else %}
+        Belum Terjadwal
+      {% endif %}
+    </div>
+    <div class="stat-label">Jadwal Sedot Septic Tank Berikutnya</div>
+    <div class="stat-sub">
+      {% if active_period %}
+        Status Layanan: <strong>{{ active_period.get_service_status_display }}</strong>
+      {% else %}
+        Layanan belum diaktifkan
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="grid-2 mt-4" style="align-items: start;">
+  <!-- Detail Rumah & Septic Tank -->
+  <div class="card">
+    <div class="card-header"><span class="card-title">🏡 Detail Rumah & Septic Tank</span></div>
+    <div class="card-body">
+      <div class="info-grid">
+        <div class="info-item"><div class="info-label">Kepala Keluarga</div><div class="info-value">{{ house.head_of_family }}</div></div>
+        <div class="info-item"><div class="info-label">NIK</div><div class="info-value">{{ house.nik }}</div></div>
+        <div class="info-item"><div class="info-label">No. HP</div><div class="info-value">{{ house.phone }}</div></div>
+        {% if house.septic_tank %}
+        <div class="info-item"><div class="info-label">Kapasitas Tangki</div><div class="info-value">{{ house.septic_tank.capacity_m3 }} m³</div></div>
+        <div class="info-item"><div class="info-label">Tipe Septic Tank</div><div class="info-value">{{ house.septic_tank.get_tank_type_display }}</div></div>
+        <div class="info-item"><div class="info-label">Kondisi</div><div class="info-value">{{ house.septic_tank.get_condition_display }}</div></div>
+        <div class="info-item"><div class="info-label">Penyedotan Terakhir</div><div class="info-value">{{ house.septic_tank.last_service_date|date:"d M Y"|default:"Belum pernah disedot" }}</div></div>
+        {% else %}
+        <div class="info-item" style="grid-column: 1/-1;">
+          <div class="info-label">Data Septic Tank</div>
+          <div class="info-value text-danger">Belum ada data septic tank terdaftar. Hubungi kelurahan.</div>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Tagihan Terakhir -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">💳 Tagihan Terakhir</span>
+    </div>
+    {% if invoices %}
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>No. Invoice</th>
+            <th>Jumlah</th>
+            <th>Bulan Tagihan</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for inv in invoices %}
+          <tr>
+            <td><span class="font-semibold">{{ inv.invoice_number }}</span></td>
+            <td class="font-semibold">Rp{{ inv.amount|floatformat:0 }}</td>
+            <td class="text-sm">{{ inv.period_start|date:"F Y" }}</td>
+            <td>
+              {% if inv.status == 'PAID' %}
+                <span class="badge badge-success">Lunas</span>
+              {% elif inv.status == 'OVERDUE' %}
+                <span class="badge badge-danger">Terlambat</span>
+              {% else %}
+                <span class="badge badge-warning">Belum Bayar</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty-state" style="padding: 40px 20px;">
+      <h3>Belum Ada Tagihan</h3>
+      <p class="text-muted">Tagihan bulanan Anda akan muncul di sini setelah periode layanan diaktifkan.</p>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Riwayat Jadwal & Layanan -->
+{% if periods %}
+<div class="card mt-4">
+  <div class="card-header"><span class="card-title">📋 Riwayat Layanan Penyedotan Terjadwal</span></div>
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th>Paket Layanan</th>
+          <th>Tanggal Mulai</th>
+          <th>Tanggal Berakhir</th>
+          <th>Jadwal Sedot</th>
+          <th>Status Pembayaran</th>
+          <th>Status Layanan</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in periods %}
+        <tr>
+          <td class="font-semibold">{{ p.service_plan.plan_name }}</td>
+          <td>{{ p.start_date|date:"d M Y" }}</td>
+          <td>{{ p.end_date|date:"d M Y" }}</td>
+          <td class="font-semibold">{{ p.service_due_date|date:"d M Y" }}</td>
+          <td>
+            {% if p.payment_status == 'PAID' %}
+              <span class="badge badge-success">Lunas</span>
+            {% elif p.payment_status == 'PARTIAL' %}
+              <span class="badge badge-warning">Dicicil</span>
+            {% else %}
+              <span class="badge badge-danger">Belum Lunas</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if p.service_status == 'COMPLETED' %}
+              <span class="badge badge-success">Selesai</span>
+            {% elif p.service_status == 'UPCOMING' %}
+              <span class="badge badge-info">Akan Datang</span>
+            {% elif p.service_status == 'ASSIGNED' or p.service_status == 'IN_PROGRESS' %}
+              <span class="badge badge-warning">Proses Petugas</span>
+            {% else %}
+              <span class="badge badge-neutral">{{ p.get_service_status_display }}</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+{% endif %}
+{% endblock %}

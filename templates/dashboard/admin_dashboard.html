@@ -1,0 +1,300 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard Admin{% endblock %}
+{% block nav_dashboard %}active{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-header-info">
+    <h1>Selamat Datang, Admin 🛡️</h1>
+    <p class="page-subtitle">Sistem Informasi Sedot Tinja — Pilot Project Kelurahan | {{ today|date:"d F Y" }}</p>
+  </div>
+</div>
+
+<!-- Antrean Verifikasi Hasil Pekerjaan -->
+{% if submitted_wos %}
+<div class="card mb-4" style="border: 1px solid var(--warning-200); box-shadow: 0 4px 6px -1px rgba(251, 191, 36, 0.1);">
+  <div class="card-header" style="background-color: #fffbeb;">
+    <span class="card-title" style="color: #b45309;"><i class="bi bi-clock-history"></i> 📥 Antrean Verifikasi Pekerjaan Petugas</span>
+    <span class="badge badge-warning" style="margin-left:10px;">{{ submitted_wos|length }} Laporan</span>
+  </div>
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th>No. WO</th>
+          <th>Petugas</th>
+          <th>Nama Warga</th>
+          <th>Alamat</th>
+          <th>Tanggal Lapor</th>
+          <th>Aksi</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for wo in submitted_wos %}
+        <tr>
+          <td><a href="{% url 'scheduling:workorder-detail' wo.pk %}" class="font-semibold">{{ wo.wo_number }}</a></td>
+          <td>{{ wo.employee.name }}</td>
+          <td>{{ wo.schedule.service_period.septic_tank.house.head_of_family }}</td>
+          <td class="text-sm text-muted">{{ wo.schedule.service_period.septic_tank.house.address|truncatechars:30 }}</td>
+          <td>{{ wo.submitted_at|date:"d M Y H:i" }}</td>
+          <td>
+            <a href="{% url 'scheduling:workorder-detail' wo.pk %}" class="btn btn-primary btn-xs">Tinjau & Verifikasi</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<!-- Stat Cards -->
+<div class="stats-grid">
+  <div class="stat-card card-primary">
+    <div class="stat-icon">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round"
+          d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+      </svg>
+    </div>
+    <div class="stat-value">{{ total_customers }}</div>
+    <div class="stat-label">Masyarakat Terdaftar</div>
+    <div class="stat-sub"><a href="{% url 'core:house-list' %}">Lihat semua →</a></div>
+  </div>
+
+  <div class="stat-card card-info">
+    <div class="stat-icon">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round"
+          d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
+      </svg>
+    </div>
+    <div class="stat-value">{{ total_houses }}</div>
+    <div class="stat-label">Rumah Terdaftar</div>
+    <div class="stat-sub"><a href="{% url 'core:house-list' %}">Lihat semua →</a></div>
+  </div>
+
+  <div class="stat-card card-success">
+    <div class="stat-icon">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round"
+          d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+      </svg>
+    </div>
+    <div class="stat-value">{{ paid_this_month }}</div>
+    <div class="stat-label">Lunas Bulan Ini</div>
+    <div class="stat-sub">dari {{ total_invoices_month }} tagihan bulan ini</div>
+  </div>
+
+  <div class="stat-card card-warning">
+    <div class="stat-icon">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round"
+          d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+      </svg>
+    </div>
+    <div class="stat-value">{{ unpaid_this_month }}</div>
+    <div class="stat-label">Belum Bayar Bulan Ini</div>
+    <div class="stat-sub"><a href="{% url 'billing:invoice-list' %}?status=UNPAID">Lihat detail →</a></div>
+  </div>
+
+  <div class="stat-card card-danger">
+    <div class="stat-icon">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round"
+          d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+      </svg>
+    </div>
+    <div class="stat-value">{{ overdue_invoices|length }}</div>
+    <div class="stat-label">Tagihan Terlambat</div>
+    <div class="stat-sub"><a href="{% url 'billing:invoice-list' %}?status=OVERDUE">Lihat detail →</a></div>
+  </div>
+
+  <div class="stat-card card-violet">
+    <div class="stat-icon" style="background:var(--violet-50);color:var(--violet-600);">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round"
+          d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+      </svg>
+    </div>
+    <div class="stat-value">{{ active_periods }}</div>
+    <div class="stat-label">Periode Layanan Aktif</div>
+    <div class="stat-sub"><a href="{% url 'billing:period-list' %}">Lihat semua →</a></div>
+  </div>
+</div>
+
+<!-- Main Content Grid -->
+<div class="grid-2" style="align-items: start;">
+
+  <!-- Rumah Mendekati Jadwal Penyedotan -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">⚠️ Segera Dijadwalkan Penyedotan</span>
+      <a href="{% url 'billing:period-list' %}?service_status=DUE_SOON" class="btn btn-outline btn-sm">Lihat Semua</a>
+    </div>
+    {% if due_soon %}
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>Nama</th>
+            <th>Alamat</th>
+            <th>Jadwal Sedot</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for period in due_soon %}
+          <tr>
+            <td class="font-semibold">{{ period.septic_tank.house.head_of_family }}</td>
+            <td class="text-sm text-muted">{{ period.septic_tank.house.address|truncatechars:30 }}</td>
+            <td>{{ period.service_due_date|date:"M Y" }}</td>
+            <td>
+              {% if period.service_status == 'DUE' %}
+                <span class="badge badge-danger">Jatuh Tempo</span>
+              {% elif period.service_status == 'DUE_SOON' %}
+                <span class="badge badge-warning">Segera</span>
+              {% elif period.service_status == 'OVERDUE' %}
+                <span class="badge badge-danger">Terlambat</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <h3>Tidak Ada Jadwal Mendesak</h3>
+      <p>Semua periode layanan masih dalam batas waktu normal.</p>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Tagihan Terlambat -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">🔴 Tagihan Terlambat</span>
+      <a href="{% url 'billing:invoice-list' %}?status=OVERDUE" class="btn btn-outline btn-sm">Lihat Semua</a>
+    </div>
+    {% if overdue_invoices %}
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>No. Invoice</th>
+            <th>Nama</th>
+            <th>Jumlah</th>
+            <th>Jatuh Tempo</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for inv in overdue_invoices %}
+          <tr>
+            <td><a href="{% url 'billing:invoice-detail' inv.pk %}" class="font-semibold">{{ inv.invoice_number }}</a></td>
+            <td class="text-sm">{{ inv.service_period.septic_tank.house.head_of_family }}</td>
+            <td class="font-semibold text-danger">Rp{{ inv.amount|floatformat:0 }}</td>
+            <td class="text-sm text-danger">{{ inv.due_date|date:"d M Y" }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <h3>Tidak Ada Tagihan Terlambat</h3>
+      <p>Semua tagihan dalam kondisi baik.</p>
+    </div>
+    {% endif %}
+  </div>
+
+</div>
+
+<!-- Jadwal Mendatang & Work Order -->
+<div class="grid-2 mt-4" style="align-items: start;">
+
+  <!-- Jadwal 7 Hari ke Depan -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">📅 Jadwal 7 Hari ke Depan</span>
+      <a href="{% url 'scheduling:schedule-list' %}" class="btn btn-outline btn-sm">Lihat Semua</a>
+    </div>
+    {% if upcoming_schedules %}
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>Tanggal</th>
+            <th>Nama</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for sched in upcoming_schedules %}
+          <tr>
+            <td class="font-semibold">{{ sched.scheduled_date|date:"d M Y" }}</td>
+            <td class="text-sm">{{ sched.service_period.septic_tank.house.head_of_family }}</td>
+            <td><span class="badge badge-info">{{ sched.get_status_display }}</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <h3>Tidak Ada Jadwal Minggu Ini</h3>
+      <p>Belum ada jadwal penyedotan dalam 7 hari ke depan.</p>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Work Order Lainnya -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">🔧 Work Order Lainnya</span>
+      <a href="{% url 'scheduling:workorder-list' %}" class="btn btn-outline btn-sm">Lihat Semua</a>
+    </div>
+    {% if recent_workorders %}
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>No. WO</th>
+            <th>Petugas</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for wo in recent_workorders %}
+          <tr>
+            <td><a href="{% url 'scheduling:workorder-detail' wo.pk %}" class="font-semibold">{{ wo.wo_number }}</a></td>
+            <td class="text-sm">{{ wo.employee.name }}</td>
+            <td>
+              {% if wo.status == 'VERIFIED' %}
+                <span class="badge badge-success">Selesai Diverifikasi</span>
+              {% elif wo.status == 'REJECTED' %}
+                <span class="badge badge-danger">Ditolak</span>
+              {% elif wo.status == 'IN_PROGRESS' %}
+                <span class="badge badge-warning">Sedang Dikerjakan</span>
+              {% elif wo.status == 'ASSIGNED' %}
+                <span class="badge badge-info">Ditugaskan</span>
+              {% else %}
+                <span class="badge badge-neutral">{{ wo.get_status_display }}</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <h3>Belum Ada Work Order</h3>
+      <p>Work order akan muncul setelah jadwal penyedotan dibuat.</p>
+    </div>
+    {% endif %}
+  </div>
+
+</div>
+{% endblock %}
