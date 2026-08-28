@@ -175,28 +175,98 @@ def workorder_update_status(request, pk):
     return redirect('scheduling:workorder-detail', pk=pk)
 
 
+@login_required
+def workorder_start(request, pk):
+    """Memulai pengerjaan Work Order oleh petugas."""
+    wo = get_object_or_404(WorkOrder, pk=pk)
+    
+    # Check permission: Staff must be assigned to this WO
+    if request.user.role == 'EMPLOYEE':
+        if not hasattr(request.user, 'employee') or wo.employee != request.user.employee:
+            raise PermissionDenied
+    elif request.user.role == 'CUSTOMER':
+        raise PermissionDenied
+        
+    if wo.status == 'ASSIGNED':
+        wo.status = 'IN_PROGRESS'
+        wo.start_time = timezone.now()
+        wo.save(update_fields=['status', 'start_time', 'updated_at'])
+        
+        from core.models import log_audit
+        log_audit(request.user, 'START_WORK', 'WorkOrder', wo.pk, f"Memulai pengerjaan Work Order {wo.wo_number}", request)
+        
+        messages.success(request, f"Work Order {wo.wo_number} telah dimulai.")
+    return redirect('scheduling:workorder-detail', pk=wo.pk)
+
+
 # ── ServiceEvidence ───────────────────────────────────────────────────────────
+
+from django.core.exceptions import PermissionDenied
 
 @login_required
 def evidence_create(request, wo_pk):
     """Upload bukti layanan untuk satu work order."""
     wo = get_object_or_404(WorkOrder, pk=wo_pk)
 
+    # Check permission: Staff must be assigned to this WO
+    if request.user.role == 'EMPLOYEE':
+        if not hasattr(request.user, 'employee') or wo.employee != request.user.employee:
+            raise PermissionDenied
+    elif request.user.role == 'CUSTOMER':
+        raise PermissionDenied
+
     if hasattr(wo, 'service_evidence'):
-        messages.warning(request, 'Bukti layanan sudah ada.')
-        return redirect('scheduling:workorder-detail', pk=wo.pk)
+        if wo.status == 'REJECTED':
+            wo.service_evidence.delete()
+        else:
+            messages.warning(request, 'Bukti layanan sudah ada.')
+            return redirect('scheduling:workorder-detail', pk=wo.pk)
 
     if request.method == 'POST':
-        ServiceEvidence.objects.create(
+        # File validation
+        photo_before = request.FILES.get('photo_before')
+        photo_during = request.FILES.get('photo_during')
+        photo_after = request.FILES.get('photo_after')
+        signature = request.FILES.get('signature')
+        
+        # Max size validation: 5MB
+        max_size = 5 * 1024 * 1024
+        allowed_exts = ['.jpg', '.jpeg', '.png', '.webp']
+        
+        for img in [photo_before, photo_during, photo_after]:
+            if img:
+                if img.size > max_size:
+                    messages.error(request, f"File {img.name} melebihi batas ukuran 5MB.")
+                    return render(request, 'scheduling/evidence_form.html', {'wo': wo, 'title': f"Upload Bukti Layanan — {wo.wo_number}"})
+                import os
+                ext = os.path.splitext(img.name)[1].lower()
+                if ext not in allowed_exts:
+                    messages.error(request, f"Format file {img.name} tidak didukung. Gunakan JPG, JPEG, PNG, atau WEBP.")
+                    return render(request, 'scheduling/evidence_form.html', {'wo': wo, 'title': f"Upload Bukti Layanan — {wo.wo_number}"})
+
+        evidence = ServiceEvidence.objects.create(
             work_order=wo,
-            photo_before=request.FILES.get('photo_before'),
-            photo_after=request.FILES.get('photo_after'),
-            signature=request.FILES.get('signature'),
+            photo_before=photo_before,
+            photo_during=photo_during,
+            photo_after=photo_after,
+            signature=signature,
             latitude=request.POST.get('latitude') or None,
             longitude=request.POST.get('longitude') or None,
             notes=request.POST.get('notes', ''),
         )
-        messages.success(request, 'Bukti layanan berhasil disimpan.')
+        
+        # Update work order status
+        wo.status = 'SUBMITTED'
+        wo.submitted_at = timezone.now()
+        wo.volume_m3 = request.POST.get('volume_m3') or None
+        wo.notes = request.POST.get('notes', '')
+        wo.save(update_fields=['status', 'submitted_at', 'volume_m3', 'notes', 'updated_at'])
+        
+        from core.models import log_audit
+        log_audit(request.user, 'UPLOAD_ATTACHMENT', 'ServiceEvidence', evidence.pk, f"Mengunggah bukti layanan untuk WO {wo.wo_number}", request)
+        log_audit(request.user, 'SUBMIT_WORK', 'WorkOrder', wo.pk, f"Mengajukan verifikasi untuk WO {wo.wo_number}", request)
+
+        messages.success(request, 'Bukti layanan berhasil dikirim untuk verifikasi.')
         return redirect('scheduling:workorder-detail', pk=wo.pk)
 
     return render(request, 'scheduling/evidence_form.html', {

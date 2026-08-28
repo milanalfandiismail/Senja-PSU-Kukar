@@ -12,6 +12,7 @@ urlpatterns = [
     path('jadwal/<uuid:schedule_pk>/work-order/buat/', views.workorder_create, name='workorder-create'),
     path('work-order/<uuid:pk>/', views.WorkOrderDetailView.as_view(), name='workorder-detail'),
     path('work-order/<uuid:pk>/status/', views.workorder_update_status, name='workorder-status'),
+    path('work-order/<uuid:pk>/start/', views.workorder_start, name='workorder-start'),
 
     path('work-order/<uuid:wo_pk>/bukti/', views.evidence_create, name='evidence-create'),
 ]

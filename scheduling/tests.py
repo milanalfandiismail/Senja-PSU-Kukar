@@ -64,3 +64,90 @@ class SchedulingWorkflowTest(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Ahmad Fauzi')
 
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.urls import reverse
+from employees.models import Employee
+from scheduling.models import WorkOrder
+
+class StaffWorkflowTest(TestCase):
+    def setUp(self):
+        self.staff_user = User.objects.create_user(username='staff1', password='password123', role='EMPLOYEE')
+        self.other_staff = User.objects.create_user(username='staff2', password='password123', role='EMPLOYEE')
+        
+        self.emp = Employee.objects.create(name='Sutrisno', user=self.staff_user, employee_role='FIELD', status='ACTIVE')
+        self.other_emp = Employee.objects.create(name='Hendra', user=self.other_staff, employee_role='FIELD', status='ACTIVE')
+        
+        self.admin = User.objects.create_superuser(username='admin1', password='password123', role='ADMIN')
+        
+        self.house = House.objects.create(
+            head_of_family='Budi Santoso',
+            address='Jl. Melati No. 10',
+            status='ACTIVE'
+        )
+        self.st = SepticTank.objects.create(house=self.house, capacity_m3=3.0, tank_type='CONVENTIONAL', condition='GOOD')
+        self.plan = ServicePlan.objects.create(plan_code='REG-01', plan_name='Sedot Reguler', total_amount=360000, payment_period=36, status='ACTIVE')
+        self.period = ServicePeriod.objects.create(
+            septic_tank=self.st, service_plan=self.plan, start_date='2026-08-01', end_date='2029-07-31',
+            service_due_date='2029-08-01', total_amount=360000, paid_amount=0, remaining_amount=360000,
+            payment_status='UNPAID', service_status='UPCOMING'
+        )
+        self.sched = ServiceSchedule.objects.create(service_period=self.period, scheduled_date='2026-09-01', status='SCHEDULED')
+        self.wo = WorkOrder.objects.create(schedule=self.sched, employee=self.emp, wo_number='WO-99999', status='ASSIGNED')
+
+    def test_staff_start_work_and_submit_evidence(self):
+        # 1. Login as staff1
+        self.client.login(username='staff1', password='password123')
+        
+        # 2. Start work order
+        response = self.client.post(reverse('scheduling:workorder-start', kwargs={'pk': self.wo.pk}))
+        self.assertEqual(response.status_code, 302) # Redirect to detail
+        self.wo.refresh_from_db()
+        self.assertEqual(self.wo.status, 'IN_PROGRESS')
+        self.assertIsNotNone(self.wo.start_time)
+        
+        # 3. Try to upload from other staff (should be Forbidden 403)
+        self.client.login(username='staff2', password='password123')
+        img_data = b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15c4\x00\x00\x00\nIDATx\x9cc\x00\x01\x00\x00\x05\x00\x01\r\n-\xb4\x00\x00\x00\x00IEND\xaeB`\x82'
+        photo_before = SimpleUploadedFile("before.png", img_data, content_type="image/png")
+        photo_during = SimpleUploadedFile("during.png", img_data, content_type="image/png")
+        photo_after = SimpleUploadedFile("after.png", img_data, content_type="image/png")
+        
+        response_unauth = self.client.post(
+            reverse('scheduling:evidence-create', kwargs={'wo_pk': self.wo.pk}),
+            {
+                'photo_before': photo_before,
+                'photo_during': photo_during,
+                'photo_after': photo_after,
+                'notes': 'Test notes',
+                'volume_m3': '3.00'
+            }
+        )
+        self.assertEqual(response_unauth.status_code, 403)
+        
+        # 4. Upload with correct staff
+        self.client.login(username='staff1', password='password123')
+        photo_before.seek(0)
+        photo_during.seek(0)
+        photo_after.seek(0)
+        response_upload = self.client.post(
+            reverse('scheduling:evidence-create', kwargs={'wo_pk': self.wo.pk}),
+            {
+                'photo_before': photo_before,
+                'photo_during': photo_during,
+                'photo_after': photo_after,
+                'notes': 'Selesai disedot',
+                'volume_m3': '3.00'
+            }
+        )
+        self.assertEqual(response_upload.status_code, 302)
+        self.wo.refresh_from_db()
+        self.assertEqual(self.wo.status, 'SUBMITTED')
+        self.assertIsNotNone(self.wo.submitted_at)
+        
+        # Check evidence values
+        self.assertTrue(bool(self.wo.service_evidence.photo_before))
+        self.assertTrue(bool(self.wo.service_evidence.photo_during))
+        self.assertTrue(bool(self.wo.service_evidence.photo_after))
+
+

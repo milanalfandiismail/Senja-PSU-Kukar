@@ -28,9 +28,11 @@
         {% if wo.volume_m3 %}<div class="info-item"><div class="info-label">Volume</div><div class="info-value">{{ wo.volume_m3 }} m³</div></div>{% endif %}
         <div class="info-item"><div class="info-label">Status</div>
           <div class="info-value">
-            {% if wo.status == 'COMPLETED' %}<span class="badge badge-success">Selesai</span>
-            {% elif wo.status == 'IN_PROGRESS' %}<span class="badge badge-warning">Dalam Proses</span>
+            {% if wo.status == 'VERIFIED' %}<span class="badge badge-success">Selesai Diverifikasi</span>
+            {% elif wo.status == 'SUBMITTED' %}<span class="badge badge-warning">Menunggu Verifikasi</span>
+            {% elif wo.status == 'IN_PROGRESS' %}<span class="badge badge-warning">Sedang Dikerjakan</span>
             {% elif wo.status == 'ASSIGNED' %}<span class="badge badge-info">Ditugaskan</span>
+            {% elif wo.status == 'REJECTED' %}<span class="badge badge-danger">Ditolak</span>
             {% else %}<span class="badge badge-neutral">{{ wo.get_status_display }}</span>{% endif %}
           </div>
         </div>
@@ -38,46 +40,57 @@
     </div>
   </div>
 
-  <!-- Update Status & Bukti -->
+  <!-- Aksi Petugas & Bukti -->
   <div>
-    {% if wo.status != 'COMPLETED' %}
-    <div class="card mb-4">
-      <div class="card-header"><span class="card-title">Update Status</span></div>
+    {% if wo.status == 'REJECTED' %}
+    <div class="card mb-4 border-danger" style="border: 1px solid var(--red-200); background-color: #fffafb;">
+      <div class="card-header bg-danger text-white"><span class="card-title text-danger"><i class="bi bi-exclamation-triangle-fill"></i> Pekerjaan Ditolak oleh Admin</span></div>
       <div class="card-body">
-        <form method="post" action="{% url 'scheduling:workorder-status' wo.pk %}">
-          {% csrf_token %}
-          <div class="form-group">
-            <label class="form-label">Status Baru</label>
-            <select name="status" class="form-select">
-              {% if wo.status == 'ASSIGNED' %}
-                <option value="IN_PROGRESS">Mulai Penyedotan (IN_PROGRESS)</option>
-              {% endif %}
-              {% if wo.status in 'ASSIGNED,IN_PROGRESS' %}
-                <option value="COMPLETED">Tandai Selesai (COMPLETED)</option>
-              {% endif %}
-            </select>
-          </div>
-          <div class="form-group">
-            <label class="form-label">Volume Tinja (m³)</label>
-            <input type="number" name="volume_m3" class="form-control" step="0.01" placeholder="Contoh: 2.50" value="{{ wo.volume_m3|default:'' }}" />
-          </div>
-          <div class="form-group">
-            <label class="form-label">Catatan</label>
-            <textarea name="notes" class="form-control">{{ wo.notes }}</textarea>
-          </div>
-          <button type="submit" class="btn btn-primary">Update Status</button>
-        </form>
+        <p class="mb-3"><strong>Alasan Penolakan:</strong></p>
+        <blockquote style="border-left: 4px solid var(--red-500); padding-left: 15px; margin: 0 0 15px 0; font-style: italic; color: var(--slate-700);">
+          {{ wo.rejection_reason|default:"Tidak ada alasan spesifik yang diberikan." }}
+        </blockquote>
+        {% if request.user.role == 'EMPLOYEE' and wo.employee.user == request.user %}
+        <a href="{% url 'scheduling:evidence-create' wo.pk %}" class="btn btn-primary w-full"><i class="bi bi-upload"></i> Unggah Ulang Bukti & Submit</a>
+        {% endif %}
       </div>
     </div>
+    {% endif %}
+
+    <!-- Panel Kontrol untuk Staf Lapangan -->
+    {% if request.user.role == 'EMPLOYEE' and wo.employee.user == request.user %}
+      {% if wo.status == 'ASSIGNED' %}
+      <div class="card mb-4">
+        <div class="card-header"><span class="card-title">Mulai Pekerjaan</span></div>
+        <div class="card-body">
+          <p class="text-muted mb-3">Silakan klik tombol di bawah ini untuk menandai bahwa Anda telah memulai pengerjaan di lapangan.</p>
+          <form method="post" action="{% url 'scheduling:workorder-start' wo.pk %}">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-primary w-full"><i class="bi bi-play-fill"></i> Mulai Pengerjaan</button>
+          </form>
+        </div>
+      </div>
+      {% elif wo.status == 'IN_PROGRESS' %}
+      <div class="card mb-4">
+        <div class="card-header"><span class="card-title">Kirim Hasil Pekerjaan</span></div>
+        <div class="card-body">
+          <p class="text-muted mb-3">Pekerjaan sedang berlangsung. Jika penyedotan telah selesai, klik tombol di bawah untuk mengunggah 3 foto bukti dan tanda tangan.</p>
+          <a href="{% url 'scheduling:evidence-create' wo.pk %}" class="btn btn-primary w-full"><i class="bi bi-upload"></i> Unggah Bukti & Selesaikan</a>
+        </div>
+      </div>
+      {% elif wo.status == 'SUBMITTED' %}
+      <div class="card mb-4 card-alert info">
+        <div class="card-body py-3">
+          <p class="mb-0"><i class="bi bi-info-circle-fill"></i> Laporan pekerjaan Anda telah dikirim dan saat ini **Menunggu Verifikasi** oleh Admin.</p>
+        </div>
+      </div>
+      {% endif %}
     {% endif %}
 
     <!-- Bukti Layanan -->
     <div class="card">
       <div class="card-header">
         <span class="card-title">Bukti Layanan</span>
-        {% if not wo.service_evidence %}
-        <a href="{% url 'scheduling:evidence-create' wo.pk %}" class="btn btn-outline btn-sm">+ Upload Bukti</a>
-        {% endif %}
       </div>
       {% if wo.service_evidence %}
       {% with ev=wo.service_evidence %}
@@ -85,28 +98,48 @@
         <div class="info-grid">
           <div class="info-item"><div class="info-label">Waktu Pencatatan</div><div class="info-value">{{ ev.recorded_at|date:"d M Y H:i" }}</div></div>
           {% if ev.latitude %}<div class="info-item"><div class="info-label">Koordinat GPS</div><div class="info-value">{{ ev.latitude }}, {{ ev.longitude }}</div></div>{% endif %}
-          {% if ev.notes %}<div class="info-item" style="grid-column:1/-1;"><div class="info-label">Catatan</div><div class="info-value">{{ ev.notes }}</div></div>{% endif %}
+          {% if ev.notes %}<div class="info-item" style="grid-column:1/-1;"><div class="info-label">Catatan Petugas</div><div class="info-value">{{ ev.notes }}</div></div>{% endif %}
         </div>
-        <div class="grid-2 mt-3">
+        <div class="grid-3 mt-4" style="gap: 15px;">
           {% if ev.photo_before %}
           <div>
-            <div class="info-label mb-2">Foto Sebelum</div>
-            <img src="{{ ev.photo_before.url }}" style="width:100%;border-radius:var(--radius);border:1px solid var(--slate-200);" />
+            <div class="info-label mb-2 text-center" style="font-weight: 600;">Sebelum</div>
+            <img src="{{ ev.photo_before.url }}" style="width:100%; height: 150px; object-fit: cover; border-radius:var(--radius); border:1px solid var(--slate-200);" />
+          </div>
+          {% endif %}
+          {% if ev.photo_during %}
+          <div>
+            <div class="info-label mb-2 text-center" style="font-weight: 600;">Saat Pekerjaan</div>
+            <img src="{{ ev.photo_during.url }}" style="width:100%; height: 150px; object-fit: cover; border-radius:var(--radius); border:1px solid var(--slate-200);" />
           </div>
           {% endif %}
           {% if ev.photo_after %}
           <div>
-            <div class="info-label mb-2">Foto Sesudah</div>
-            <img src="{{ ev.photo_after.url }}" style="width:100%;border-radius:var(--radius);border:1px solid var(--slate-200);" />
+            <div class="info-label mb-2 text-center" style="font-weight: 600;">Sesudah</div>
+            <img src="{{ ev.photo_after.url }}" style="width:100%; height: 150px; object-fit: cover; border-radius:var(--radius); border:1px solid var(--slate-200);" />
           </div>
           {% endif %}
         </div>
+        {% if ev.signature %}
+        <div class="mt-4" style="max-width: 200px;">
+          <div class="info-label mb-2">Tanda Tangan Pemilik</div>
+          <img src="{{ ev.signature.url }}" style="width:100%; border:1px solid var(--slate-200); border-radius:var(--radius); padding: 5px; background: #fff;" />
+        </div>
+        {% endif %}
       </div>
       {% endwith %}
       {% else %}
       <div class="empty-state" style="padding:25px 20px;">
         <h3>Belum Ada Bukti</h3>
-        <p><a href="{% url 'scheduling:evidence-create' wo.pk %}">Upload foto dan koordinat GPS</a></p>
+        {% if request.user.role == 'EMPLOYEE' and wo.employee.user == request.user %}
+          {% if wo.status == 'IN_PROGRESS' %}
+            <p><a href="{% url 'scheduling:evidence-create' wo.pk %}" class="btn btn-outline btn-sm">Unggah Foto & Koordinat GPS</a></p>
+          {% else %}
+            <p class="text-muted">Mulai pekerjaan terlebih dahulu untuk mengunggah bukti.</p>
+          {% endif %}
+        {% else %}
+          <p class="text-muted">Petugas lapangan belum mengunggah bukti penyedotan.</p>
+        {% endif %}
       </div>
       {% endif %}
     </div>

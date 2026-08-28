@@ -12,19 +12,29 @@
     <div class="card-body">
       <form method="post" enctype="multipart/form-data">
         {% csrf_token %}
-        <div class="form-grid form-grid-2">
+        <div class="form-grid form-grid-3">
           <div class="form-group">
-            <label class="form-label">Foto Sebelum Penyedotan</label>
-            <input type="file" name="photo_before" class="form-control" accept="image/*" />
+            <label class="form-label">Foto Sebelum *</label>
+            <input type="file" name="photo_before" class="form-control" accept="image/*" required />
           </div>
           <div class="form-group">
-            <label class="form-label">Foto Sesudah Penyedotan</label>
-            <input type="file" name="photo_after" class="form-control" accept="image/*" />
+            <label class="form-label">Foto Saat Pengerjaan *</label>
+            <input type="file" name="photo_during" class="form-control" accept="image/*" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Foto Sesudah *</label>
+            <input type="file" name="photo_after" class="form-control" accept="image/*" required />
           </div>
         </div>
-        <div class="form-group">
-          <label class="form-label">Tanda Tangan Pemilik</label>
-          <input type="file" name="signature" class="form-control" accept="image/*" />
+        <div class="form-grid form-grid-2">
+          <div class="form-group">
+            <label class="form-label">Volume Tinja yang Disedot (m³) *</label>
+            <input type="number" name="volume_m3" class="form-control" step="0.01" min="0.10" max="20.00" value="3.00" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Tanda Tangan Pemilik</label>
+            <input type="file" name="signature" class="form-control" accept="image/*" />
+          </div>
         </div>
         <div class="form-grid form-grid-2">
           <div class="form-group">
