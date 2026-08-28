@@ -9,7 +9,7 @@
 <div class="page-header">
   <div class="page-header-info">
     <h1>Jadwal: {{ schedule.scheduled_date|date:"d M Y" }}</h1>
-    <p class="page-subtitle">{{ schedule.service_period.septic_tank.house.customer.name }} · {{ schedule.service_period.septic_tank.house.address }}</p>
+    <p class="page-subtitle">{{ schedule.service_period.septic_tank.house.head_of_family }} · {{ schedule.service_period.septic_tank.house.address }}</p>
   </div>
   <div class="page-header-actions">
     {% if not schedule.work_order %}
@@ -32,9 +32,9 @@
             {% else %}<span class="badge badge-neutral">{{ schedule.get_status_display }}</span>{% endif %}
           </div>
         </div>
-        <div class="info-item"><div class="info-label">Nama</div><div class="info-value">{{ schedule.service_period.septic_tank.house.customer.name }}</div></div>
+        <div class="info-item"><div class="info-label">Nama</div><div class="info-value">{{ schedule.service_period.septic_tank.house.head_of_family }}</div></div>
         <div class="info-item"><div class="info-label">Alamat</div><div class="info-value">{{ schedule.service_period.septic_tank.house.address }}</div></div>
-        <div class="info-item"><div class="info-label">Wilayah</div><div class="info-value">{{ schedule.service_period.septic_tank.house.area }}</div></div>
+        <div class="info-item"><div class="info-label">Wilayah</div><div class="info-value">{{ schedule.service_period.septic_tank.house.area_display }}</div></div>
         {% if schedule.notes %}
         <div class="info-item" style="grid-column:1/-1;"><div class="info-label">Catatan</div><div class="info-value">{{ schedule.notes }}</div></div>
         {% endif %}

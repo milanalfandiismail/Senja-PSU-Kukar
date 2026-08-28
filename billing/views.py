@@ -65,15 +65,16 @@ class ServicePeriodListView(LoginRequiredMixin, ListView):
 
     def get_queryset(self):
         qs = ServicePeriod.objects.select_related(
-            'septic_tank__house__customer',
-            'septic_tank__house__area',
+            'septic_tank__house',
             'service_plan',
         ).order_by('-created_at')
 
         q = self.request.GET.get('q', '')
         if q:
             qs = qs.filter(
-                Q(septic_tank__house__customer__name__icontains=q) |
+                Q(septic_tank__house__head_of_family__icontains=q) |
+                Q(septic_tank__house__nik__icontains=q) |
+                Q(septic_tank__house__phone__icontains=q) |
                 Q(septic_tank__house__address__icontains=q)
             )
         ps = self.request.GET.get('payment_status', '')
@@ -99,8 +100,7 @@ class ServicePeriodDetailView(LoginRequiredMixin, DetailView):
 
     def get_queryset(self):
         return ServicePeriod.objects.select_related(
-            'septic_tank__house__customer',
-            'septic_tank__house__area',
+            'septic_tank__house',
             'service_plan',
         )
 
@@ -156,7 +156,7 @@ def service_period_create(request):
         )
         return redirect('billing:period-detail', pk=period.pk)
 
-    tanks = SepticTank.objects.select_related('house__customer', 'house__area').all()
+    tanks = SepticTank.objects.select_related('house').all()
     plans = ServicePlan.objects.filter(status='ACTIVE')
     return render(request, 'billing/period_form.html', {
         'tanks': tanks,
@@ -176,14 +176,16 @@ class InvoiceListView(LoginRequiredMixin, ListView):
 
     def get_queryset(self):
         qs = Invoice.objects.select_related(
-            'service_period__septic_tank__house__customer',
+            'service_period__septic_tank__house',
         ).order_by('-period_start')
 
         q = self.request.GET.get('q', '')
         if q:
             qs = qs.filter(
                 Q(invoice_number__icontains=q) |
-                Q(service_period__septic_tank__house__customer__name__icontains=q)
+                Q(service_period__septic_tank__house__head_of_family__icontains=q) |
+                Q(service_period__septic_tank__house__nik__icontains=q) |
+                Q(service_period__septic_tank__house__phone__icontains=q)
             )
         status = self.request.GET.get('status', '')
         if status:
@@ -204,8 +206,7 @@ class InvoiceDetailView(LoginRequiredMixin, DetailView):
 
     def get_queryset(self):
         return Invoice.objects.select_related(
-            'service_period__septic_tank__house__customer',
-            'service_period__septic_tank__house__area',
+            'service_period__septic_tank__house',
             'service_period__service_plan',
         )
 
@@ -225,7 +226,7 @@ class PaymentListView(LoginRequiredMixin, ListView):
 
     def get_queryset(self):
         return Payment.objects.select_related(
-            'invoice__service_period__septic_tank__house__customer'
+            'invoice__service_period__septic_tank__house'
         ).order_by('-paid_at')
 
 
@@ -234,7 +235,7 @@ def payment_create(request, invoice_pk):
     """Catat pembayaran untuk satu invoice."""
     invoice = get_object_or_404(
         Invoice.objects.select_related(
-            'service_period__septic_tank__house__customer',
+            'service_period__septic_tank__house',
             'service_period__service_plan',
         ),
         pk=invoice_pk

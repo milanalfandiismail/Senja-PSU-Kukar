@@ -12,7 +12,7 @@
   <div class="page-header-info">
     <h1>{{ house.address }}</h1>
     <p class="page-subtitle">
-      {% if house.area %}{{ house.area }}{% else %}{{ house.area_display }}{% endif %} · Pemilik: {% if house.customer %}{{ house.customer.name }}{% else %}{{ house.head_of_family }}{% endif %}
+      {{ house.area_display }} · Pemilik: {{ house.head_of_family }}
     </p>
   </div>
   <div class="page-header-actions">
@@ -33,36 +33,18 @@
       <div class="info-grid">
         <div class="info-item"><div class="info-label">Alamat</div><div class="info-value">{{ house.address }}</div></div>
         <div class="info-item"><div class="info-label">No. Rumah</div><div class="info-value">{{ house.house_number|default:"—" }}</div></div>
-        <div class="info-item"><div class="info-label">Wilayah</div><div class="info-value">{% if house.area %}{{ house.area }}{% else %}{{ house.area_display }}{% endif %}</div></div>
+        <div class="info-item"><div class="info-label">Wilayah</div><div class="info-value">{{ house.area_display }}</div></div>
         <div class="info-item">
           <div class="info-label">Pemilik</div>
-          <div class="info-value">
-            {% if house.customer %}
-              <a href="{% url 'core:customer-detail' house.customer.pk %}">{{ house.customer.name }}</a>
-            {% else %}
-              {{ house.head_of_family }}
-            {% endif %}
-          </div>
+          <div class="info-value">{{ house.head_of_family }}</div>
         </div>
         <div class="info-item">
           <div class="info-label">NIK Pemilik</div>
-          <div class="info-value">
-            {% if house.customer %}
-              {{ house.customer.nik }}
-            {% else %}
-              {{ house.nik|default:"—" }}
-            {% endif %}
-          </div>
+          <div class="info-value">{{ house.nik|default:"—" }}</div>
         </div>
         <div class="info-item">
           <div class="info-label">No. Telepon / WA</div>
-          <div class="info-value">
-            {% if house.customer %}
-              {{ house.customer.phone }}
-            {% else %}
-              {{ house.phone|default:"—" }}
-            {% endif %}
-          </div>
+          <div class="info-value">{{ house.phone|default:"—" }}</div>
         </div>
         {% if house.latitude %}
         <div class="info-item"><div class="info-label">Koordinat</div><div class="info-value">{{ house.latitude }}, {{ house.longitude }}</div></div>

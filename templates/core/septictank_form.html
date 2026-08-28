@@ -13,7 +13,7 @@
     <div class="card-header"><span class="card-title">{{ title }}</span></div>
     <div class="card-body">
       <div class="alert alert-info">
-        <span>Rumah: <strong>{{ house.address }}</strong> — Pemilik: <strong>{{ house.customer.name }}</strong></span>
+        <span>Rumah: <strong>{{ house.address }}</strong> — Pemilik: <strong>{{ house.head_of_family }}</strong></span>
       </div>
       <form method="post">
         {% csrf_token %}

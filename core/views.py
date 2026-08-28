@@ -7,7 +7,7 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.urls import reverse_lazy
 from django.db.models import Q
 
-from .models import Customer, Area, House, SepticTank
+from .models import House, SepticTank
 
 
 # ── Auth ──────────────────────────────────────────────────────────────────────
@@ -34,125 +34,6 @@ def logout_view(request):
     return redirect('core:login')
 
 
-# ── Customer ──────────────────────────────────────────────────────────────────
-
-class CustomerListView(LoginRequiredMixin, ListView):
-    model = Customer
-    template_name = 'core/customer_list.html'
-    context_object_name = 'customers'
-    paginate_by = 20
-
-    def get_queryset(self):
-        qs = Customer.objects.all().order_by('name')
-        q = self.request.GET.get('q', '')
-        if q:
-            qs = qs.filter(
-                Q(name__icontains=q) | Q(nik__icontains=q) | Q(phone__icontains=q)
-            )
-        status = self.request.GET.get('status', '')
-        if status:
-            qs = qs.filter(status=status)
-        return qs
-
-    def get_context_data(self, **kwargs):
-        ctx = super().get_context_data(**kwargs)
-        ctx['q'] = self.request.GET.get('q', '')
-        ctx['status_filter'] = self.request.GET.get('status', '')
-        return ctx
-
-
-class CustomerDetailView(LoginRequiredMixin, DetailView):
-    model = Customer
-    template_name = 'core/customer_detail.html'
-    context_object_name = 'customer'
-
-    def get_context_data(self, **kwargs):
-        ctx = super().get_context_data(**kwargs)
-        ctx['houses'] = self.object.houses.select_related('area', 'septic_tank').all()
-        return ctx
-
-
-class CustomerCreateView(LoginRequiredMixin, CreateView):
-    model = Customer
-    template_name = 'core/customer_form.html'
-    fields = ['nik', 'name', 'phone', 'email', 'status']
-    success_url = reverse_lazy('core:customer-list')
-
-    def form_valid(self, form):
-        messages.success(self.request, f"Masyarakat '{form.instance.name}' berhasil ditambahkan.")
-        return super().form_valid(form)
-
-    def get_context_data(self, **kwargs):
-        ctx = super().get_context_data(**kwargs)
-        ctx['title'] = 'Tambah Masyarakat'
-        return ctx
-
-
-class CustomerUpdateView(LoginRequiredMixin, UpdateView):
-    model = Customer
-    template_name = 'core/customer_form.html'
-    fields = ['nik', 'name', 'phone', 'email', 'status']
-
-    def get_success_url(self):
-        return reverse_lazy('core:customer-detail', kwargs={'pk': self.object.pk})
-
-    def form_valid(self, form):
-        messages.success(self.request, 'Data masyarakat berhasil diperbarui.')
-        return super().form_valid(form)
-
-    def get_context_data(self, **kwargs):
-        ctx = super().get_context_data(**kwargs)
-        ctx['title'] = f"Edit: {self.object.name}"
-        return ctx
-
-
-# ── Area ──────────────────────────────────────────────────────────────────────
-
-class AreaListView(LoginRequiredMixin, ListView):
-    model = Area
-    template_name = 'core/area_list.html'
-    context_object_name = 'areas'
-    paginate_by = 30
-
-    def get_queryset(self):
-        qs = Area.objects.all()
-        q = self.request.GET.get('q', '')
-        if q:
-            qs = qs.filter(Q(kelurahan__icontains=q) | Q(rt__icontains=q) | Q(rw__icontains=q))
-        return qs
-
-
-class AreaCreateView(LoginRequiredMixin, CreateView):
-    model = Area
-    template_name = 'core/area_form.html'
-    fields = ['kelurahan', 'rt', 'rw', 'status']
-    success_url = reverse_lazy('core:area-list')
-
-    def form_valid(self, form):
-        messages.success(self.request, 'Wilayah berhasil ditambahkan.')
-        return super().form_valid(form)
-
-    def get_context_data(self, **kwargs):
-        ctx = super().get_context_data(**kwargs)
-        ctx['title'] = 'Tambah Wilayah RT/RW'
-        return ctx
-
-
-class AreaUpdateView(LoginRequiredMixin, UpdateView):
-    model = Area
-    template_name = 'core/area_form.html'
-    fields = ['kelurahan', 'rt', 'rw', 'status']
-    success_url = reverse_lazy('core:area-list')
-
-    def form_valid(self, form):
-        messages.success(self.request, 'Wilayah berhasil diperbarui.')
-        return super().form_valid(form)
-
-    def get_context_data(self, **kwargs):
-        ctx = super().get_context_data(**kwargs)
-        ctx['title'] = f"Edit: {self.object}"
-        return ctx
-
 
 # ── House ─────────────────────────────────────────────────────────────────────
 
@@ -172,21 +53,31 @@ class HouseListView(LoginRequiredMixin, ListView):
                 Q(nik__icontains=q) |
                 Q(phone__icontains=q)
             )
-        area_id = self.request.GET.get('area', '')
-        if area_id:
+        rt_rw = self.request.GET.get('area', '')
+        if rt_rw and '/' in rt_rw:
             try:
-                area_obj = Area.objects.get(pk=area_id)
-                qs = qs.filter(rt=area_obj.rt, rw=area_obj.rw, kelurahan=area_obj.kelurahan)
-            except (Area.DoesNotExist, ValueError):
+                rt_val, rw_val = rt_rw.split('/')
+                qs = qs.filter(rt=rt_val, rw=rw_val)
+            except ValueError:
                 pass
         return qs
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
-        ctx['areas'] = Area.objects.filter(status='ACTIVE').order_by('rt', 'rw')
+        # Fetch unique RT/RW from active houses to populate area filter
+        unique_areas = House.objects.filter(status='ACTIVE').values('rt', 'rw').distinct().order_by('rt', 'rw')
+        areas_list = []
+        for ua in unique_areas:
+            areas_list.append({
+                'pk': f"{ua['rt']}/{ua['rw']}",
+                'rt': ua['rt'],
+                'rw': ua['rw'],
+            })
+        ctx['areas'] = areas_list
         ctx['q'] = self.request.GET.get('q', '')
         ctx['area_filter'] = self.request.GET.get('area', '')
         return ctx
+
 
 
 class HouseDetailView(LoginRequiredMixin, DetailView):

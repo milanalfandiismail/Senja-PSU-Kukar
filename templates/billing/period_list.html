@@ -46,7 +46,7 @@
         {% for p in periods %}
         <tr>
           <td>
-            <div class="font-semibold">{{ p.septic_tank.house.customer.name }}</div>
+            <div class="font-semibold">{{ p.septic_tank.house.head_of_family }}</div>
             <div class="text-sm text-muted">{{ p.septic_tank.house.address|truncatechars:40 }}</div>
           </td>
           <td class="text-sm">{{ p.service_plan.plan_name }}</td>

@@ -5,12 +5,12 @@
 {% block content %}
 <div class="breadcrumb">
   <a href="{% url 'billing:period-list' %}">Periode Layanan</a><span>›</span>
-  <span>{{ period.septic_tank.house.customer.name }}</span>
+  <span>{{ period.septic_tank.house.head_of_family }}</span>
 </div>
 
 <div class="page-header">
   <div class="page-header-info">
-    <h1>{{ period.septic_tank.house.customer.name }}</h1>
+    <h1>{{ period.septic_tank.house.head_of_family }}</h1>
     <p class="page-subtitle">{{ period.septic_tank.house.address }} · {{ period.start_date|date:"M Y" }} – {{ period.end_date|date:"M Y" }}</p>
   </div>
   <div class="page-header-actions">

@@ -21,7 +21,7 @@
           <select name="septic_tank" id="septic_tank" class="form-select" required>
             <option value="">— Pilih Rumah —</option>
             {% for tank in tanks %}
-            <option value="{{ tank.pk }}">{{ tank.house.customer.name }} — {{ tank.house.address|truncatechars:50 }} (RT {{ tank.house.area.rt }}/RW {{ tank.house.area.rw }})</option>
+            <option value="{{ tank.pk }}">{{ tank.house.head_of_family }} — {{ tank.house.address|truncatechars:50 }} (RT {{ tank.house.rt }}/RW {{ tank.house.rw }})</option>
             {% endfor %}
           </select>
         </div>

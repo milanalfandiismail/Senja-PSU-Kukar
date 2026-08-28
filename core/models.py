@@ -39,57 +39,6 @@ class User(AbstractUser):
         return self.role == 'CUSTOMER'
 
 
-class Area(models.Model):
-    """Wilayah RT/RW dalam satu kelurahan."""
-    STATUS_CHOICES = [
-        ('ACTIVE', 'Aktif'),
-        ('INACTIVE', 'Tidak Aktif'),
-    ]
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    kelurahan = models.CharField(max_length=100, verbose_name='Kelurahan')
-    rt = models.CharField(max_length=10, verbose_name='RT')
-    rw = models.CharField(max_length=10, verbose_name='RW')
-    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='ACTIVE')
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        verbose_name = 'Wilayah'
-        verbose_name_plural = 'Wilayah'
-        ordering = ['kelurahan', 'rw', 'rt']
-        unique_together = ['kelurahan', 'rt', 'rw']
-
-    def __str__(self):
-        return f"{self.kelurahan} — RT {self.rt}/RW {self.rw}"
-
-
-class Customer(models.Model):
-    """Data masyarakat pemilik/pengguna rumah."""
-    STATUS_CHOICES = [
-        ('ACTIVE', 'Aktif'),
-        ('INACTIVE', 'Tidak Aktif'),
-    ]
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    user = models.OneToOneField(
-        User, on_delete=models.SET_NULL, null=True, blank=True,
-        related_name='customer', verbose_name='Akun Pengguna'
-    )
-    nik = models.CharField(max_length=16, unique=True, verbose_name='NIK')
-    name = models.CharField(max_length=150, verbose_name='Nama Lengkap')
-    phone = models.CharField(max_length=20, verbose_name='No. Telepon')
-    email = models.EmailField(blank=True, verbose_name='Email')
-    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='ACTIVE')
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        verbose_name = 'Masyarakat'
-        verbose_name_plural = 'Masyarakat'
-        ordering = ['name']
-
-    def __str__(self):
-        return f"{self.name} ({self.nik})"
-
 
 class House(models.Model):
     """Data rumah yang terdaftar dalam sistem (terpadu dengan data masyarakat & wilayah)."""
@@ -98,16 +47,7 @@ class House(models.Model):
         ('INACTIVE', 'Tidak Aktif'),
     ]
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    
-    # Relasi lama (sementara dibuat nullable untuk migrasi/stubs kompatibilitas)
-    customer = models.ForeignKey(
-        Customer, on_delete=models.PROTECT, related_name='houses',
-        verbose_name='Pemilik (Deprecated)', null=True, blank=True
-    )
-    area = models.ForeignKey(
-        Area, on_delete=models.PROTECT, related_name='houses',
-        verbose_name='Wilayah RT/RW (Deprecated)', null=True, blank=True
-    )
+
 
     # Identitas Kepala Keluarga / Warga
     head_of_family = models.CharField(max_length=150, verbose_name='Nama Kepala Keluarga / Pemilik', default='')

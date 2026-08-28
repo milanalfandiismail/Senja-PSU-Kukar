@@ -25,7 +25,7 @@
             <option value="">— Pilih Periode —</option>
             {% for p in due_periods %}
             <option value="{{ p.pk }}">
-              {{ p.septic_tank.house.customer.name }} — {{ p.septic_tank.house.address|truncatechars:40 }}
+              {{ p.septic_tank.house.head_of_family }} — {{ p.septic_tank.house.address|truncatechars:40 }}
               (Jadwal sedot: {{ p.service_due_date|date:"M Y" }} · {{ p.get_service_status_display }})
             </option>
             {% endfor %}

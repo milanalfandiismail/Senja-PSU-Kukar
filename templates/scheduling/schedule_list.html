@@ -25,10 +25,10 @@
           <td class="font-semibold">{{ sched.scheduled_date|date:"d M Y" }}</td>
           <td class="text-sm">{{ sched.scheduled_time|time:"H:i"|default:"—" }}</td>
           <td>
-            <div class="font-semibold">{{ sched.service_period.septic_tank.house.customer.name }}</div>
+            <div class="font-semibold">{{ sched.service_period.septic_tank.house.head_of_family }}</div>
             <div class="text-sm text-muted">{{ sched.service_period.septic_tank.house.address|truncatechars:40 }}</div>
           </td>
-          <td class="text-sm">RT {{ sched.service_period.septic_tank.house.area.rt }}/RW {{ sched.service_period.septic_tank.house.area.rw }}</td>
+          <td class="text-sm">RT {{ sched.service_period.septic_tank.house.rt }}/RW {{ sched.service_period.septic_tank.house.rw }}</td>
           <td>
             {% if sched.status == 'COMPLETED' %}<span class="badge badge-success">Selesai</span>
             {% elif sched.status == 'SCHEDULED' %}<span class="badge badge-info">Terjadwal</span>

@@ -3,7 +3,7 @@ from django.shortcuts import render
 from django.utils import timezone
 from datetime import timedelta
 
-from core.models import Customer, House, SepticTank
+from core.models import House, SepticTank
 from billing.models import ServicePeriod, Invoice, Payment
 from scheduling.models import ServiceSchedule, WorkOrder
 from billing.services import get_due_soon_periods, update_all_service_statuses, update_overdue_invoices
@@ -20,8 +20,8 @@ def dashboard_index(request):
     this_month_start = today.replace(day=1)
 
     # Statistik utama
-    total_customers = Customer.objects.filter(status='ACTIVE').count()
     total_houses = House.objects.filter(status='ACTIVE').count()
+    total_customers = total_houses  # Diselaraskan karena Rumah adalah pusat data utama
     total_septic_tanks = SepticTank.objects.count()
     active_periods = ServicePeriod.objects.filter(status='ACTIVE').count()
 
@@ -40,7 +40,7 @@ def dashboard_index(request):
     overdue_invoices = Invoice.objects.filter(
         status='OVERDUE'
     ).select_related(
-        'service_period__septic_tank__house__customer'
+        'service_period__septic_tank__house'
     ).order_by('due_date')[:10]
 
     # Periode mendekati jadwal
@@ -48,7 +48,7 @@ def dashboard_index(request):
 
     # Work order terbaru
     recent_workorders = WorkOrder.objects.select_related(
-        'schedule__service_period__septic_tank__house__customer',
+        'schedule__service_period__septic_tank__house',
         'employee',
     ).order_by('-created_at')[:5]
 
@@ -58,7 +58,7 @@ def dashboard_index(request):
         scheduled_date__lte=today + timedelta(days=7),
         status__in=['PENDING', 'SCHEDULED'],
     ).select_related(
-        'service_period__septic_tank__house__customer',
+        'service_period__septic_tank__house',
     ).order_by('scheduled_date')[:5]
 
     return render(request, 'dashboard/index.html', {
@@ -75,3 +75,4 @@ def dashboard_index(request):
         'upcoming_schedules': upcoming_schedules,
         'today': today,
     })
+

@@ -15,9 +15,9 @@
         <div class="card-body">
           <div class="info-grid">
             <div class="info-item"><div class="info-label">Tanggal Jadwal</div><div class="info-value">{{ schedule.scheduled_date|date:"d M Y" }}</div></div>
-            <div class="info-item"><div class="info-label">Nama</div><div class="info-value">{{ schedule.service_period.septic_tank.house.customer.name }}</div></div>
+            <div class="info-item"><div class="info-label">Nama</div><div class="info-value">{{ schedule.service_period.septic_tank.house.head_of_family }}</div></div>
             <div class="info-item"><div class="info-label">Alamat</div><div class="info-value">{{ schedule.service_period.septic_tank.house.address }}</div></div>
-            <div class="info-item"><div class="info-label">Wilayah</div><div class="info-value">{{ schedule.service_period.septic_tank.house.area }}</div></div>
+            <div class="info-item"><div class="info-label">Wilayah</div><div class="info-value">{{ schedule.service_period.septic_tank.house.area_display }}</div></div>
           </div>
         </div>
       </div>

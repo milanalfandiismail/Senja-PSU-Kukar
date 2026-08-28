@@ -32,7 +32,7 @@
         {% for inv in invoices %}
         <tr>
           <td class="font-semibold text-sm">{{ inv.invoice_number }}</td>
-          <td>{{ inv.service_period.septic_tank.house.customer.name }}</td>
+          <td>{{ inv.service_period.septic_tank.house.head_of_family }}</td>
           <td class="text-sm">{{ inv.period_start|date:"M Y" }}</td>
           <td class="font-semibold">Rp{{ inv.amount|floatformat:0 }}</td>
           <td class="text-sm {% if inv.status == 'OVERDUE' %}text-danger{% endif %}">{{ inv.due_date|date:"d M Y" }}</td>

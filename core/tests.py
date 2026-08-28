@@ -1,6 +1,6 @@
 from django.test import TestCase
 from django.contrib.auth import get_user_model
-from core.models import House, Customer, Area, SepticTank
+from core.models import House, SepticTank
 
 # Patch Django's Context.__copy__ for Python 3.14 compatibility
 from django.template.context import Context
@@ -79,11 +79,7 @@ class HouseViewsTest(TestCase):
     def setUp(self):
         self.admin_user = User.objects.create_superuser(username='admin1', password='adminpassword')
         self.user = User.objects.create_user(username='warga2', password='password123')
-        self.area = Area.objects.create(kelurahan='Kelurahan Panji', rt='02', rw='01', status='ACTIVE')
-        self.customer = Customer.objects.create(nik='6401012001010003', name='Ahmad Fauzi', phone='08123456780', status='ACTIVE')
         self.house = House.objects.create(
-            customer=self.customer,
-            area=self.area,
             head_of_family='Ahmad Fauzi',
             nik='6401012001010003',
             phone='08123456780',

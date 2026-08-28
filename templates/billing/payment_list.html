@@ -19,7 +19,7 @@
         {% for pay in payments %}
         <tr>
           <td class="text-sm">{{ pay.paid_at|date:"d M Y H:i" }}</td>
-          <td class="font-semibold">{{ pay.invoice.service_period.septic_tank.house.customer.name }}</td>
+          <td class="font-semibold">{{ pay.invoice.service_period.septic_tank.house.head_of_family }}</td>
           <td class="text-sm"><a href="{% url 'billing:invoice-detail' pay.invoice.pk %}">{{ pay.invoice.invoice_number }}</a></td>
           <td class="text-sm">{{ pay.get_payment_method_display }}</td>
           <td class="font-semibold" style="color:var(--emerald-600);">Rp{{ pay.amount|floatformat:0 }}</td>

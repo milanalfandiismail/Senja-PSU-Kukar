@@ -18,7 +18,7 @@
         <div class="card-body">
           <div class="info-grid">
             <div class="info-item"><div class="info-label">No. Invoice</div><div class="info-value">{{ invoice.invoice_number }}</div></div>
-            <div class="info-item"><div class="info-label">Nama</div><div class="info-value">{{ invoice.service_period.septic_tank.house.customer.name }}</div></div>
+            <div class="info-item"><div class="info-label">Nama</div><div class="info-value">{{ invoice.service_period.septic_tank.house.head_of_family }}</div></div>
             <div class="info-item"><div class="info-label">Bulan</div><div class="info-value">{{ invoice.period_start|date:"M Y" }}</div></div>
             <div class="info-item">
               <div class="info-label">Jumlah yang Harus Dibayar</div>

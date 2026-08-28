@@ -22,7 +22,7 @@
     </div>
     <div class="stat-value">{{ total_customers }}</div>
     <div class="stat-label">Masyarakat Terdaftar</div>
-    <div class="stat-sub"><a href="{% url 'core:customer-list' %}">Lihat semua →</a></div>
+    <div class="stat-sub"><a href="{% url 'core:house-list' %}">Lihat semua →</a></div>
   </div>
 
   <div class="stat-card card-info">
@@ -109,7 +109,7 @@
         <tbody>
           {% for period in due_soon %}
           <tr>
-            <td class="font-semibold">{{ period.septic_tank.house.customer.name }}</td>
+            <td class="font-semibold">{{ period.septic_tank.house.head_of_family }}</td>
             <td class="text-sm text-muted">{{ period.septic_tank.house.address|truncatechars:30 }}</td>
             <td>{{ period.service_due_date|date:"M Y" }}</td>
             <td>
@@ -155,7 +155,7 @@
           {% for inv in overdue_invoices %}
           <tr>
             <td><a href="{% url 'billing:invoice-detail' inv.pk %}" class="font-semibold">{{ inv.invoice_number }}</a></td>
-            <td class="text-sm">{{ inv.service_period.septic_tank.house.customer.name }}</td>
+            <td class="text-sm">{{ inv.service_period.septic_tank.house.head_of_family }}</td>
             <td class="font-semibold text-danger">Rp{{ inv.amount|floatformat:0 }}</td>
             <td class="text-sm text-danger">{{ inv.due_date|date:"d M Y" }}</td>
           </tr>
@@ -196,7 +196,7 @@
           {% for sched in upcoming_schedules %}
           <tr>
             <td class="font-semibold">{{ sched.scheduled_date|date:"d M Y" }}</td>
-            <td class="text-sm">{{ sched.service_period.septic_tank.house.customer.name }}</td>
+            <td class="text-sm">{{ sched.service_period.septic_tank.house.head_of_family }}</td>
             <td><span class="badge badge-info">{{ sched.get_status_display }}</span></td>
           </tr>
           {% endfor %}

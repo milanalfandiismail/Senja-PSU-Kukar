@@ -21,8 +21,7 @@ class ServiceScheduleListView(LoginRequiredMixin, ListView):
 
     def get_queryset(self):
         return ServiceSchedule.objects.select_related(
-            'service_period__septic_tank__house__customer',
-            'service_period__septic_tank__house__area',
+            'service_period__septic_tank__house',
         ).order_by('scheduled_date')
 
 
@@ -35,8 +34,7 @@ def schedule_create(request):
     ).exclude(
         service_schedule__isnull=False
     ).select_related(
-        'septic_tank__house__customer',
-        'septic_tank__house__area',
+        'septic_tank__house',
     )
 
     if request.method == 'POST':
@@ -72,8 +70,7 @@ class ServiceScheduleDetailView(LoginRequiredMixin, DetailView):
 
     def get_queryset(self):
         return ServiceSchedule.objects.select_related(
-            'service_period__septic_tank__house__customer',
-            'service_period__septic_tank__house__area',
+            'service_period__septic_tank__house',
             'service_period__service_plan',
         )
 
@@ -88,7 +85,7 @@ class WorkOrderListView(LoginRequiredMixin, ListView):
 
     def get_queryset(self):
         return WorkOrder.objects.select_related(
-            'schedule__service_period__septic_tank__house__customer',
+            'schedule__service_period__septic_tank__house',
             'employee',
         ).order_by('-created_at')
 
@@ -98,7 +95,7 @@ def workorder_create(request, schedule_pk):
     """Buat work order dan assign petugas untuk sebuah jadwal."""
     schedule = get_object_or_404(
         ServiceSchedule.objects.select_related(
-            'service_period__septic_tank__house__customer'
+            'service_period__septic_tank__house'
         ),
         pk=schedule_pk
     )
@@ -142,8 +139,7 @@ class WorkOrderDetailView(LoginRequiredMixin, DetailView):
 
     def get_queryset(self):
         return WorkOrder.objects.select_related(
-            'schedule__service_period__septic_tank__house__customer',
-            'schedule__service_period__septic_tank__house__area',
+            'schedule__service_period__septic_tank__house',
             'employee',
         )
 

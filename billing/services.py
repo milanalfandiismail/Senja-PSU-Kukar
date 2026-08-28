@@ -154,7 +154,6 @@ def get_due_soon_periods(days_threshold: int = 180):
         service_due_date__gte=today,
         service_status__in=['DUE_SOON', 'DUE'],
     ).select_related(
-        'septic_tank__house__customer',
-        'septic_tank__house__area',
+        'septic_tank__house',
         'service_plan',
     ).order_by('service_due_date')

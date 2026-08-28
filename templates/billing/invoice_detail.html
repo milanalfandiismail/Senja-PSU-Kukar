@@ -9,7 +9,7 @@
 <div class="page-header">
   <div class="page-header-info">
     <h1>{{ invoice.invoice_number }}</h1>
-    <p class="page-subtitle">{{ invoice.service_period.septic_tank.house.customer.name }} · {{ invoice.period_start|date:"M Y" }}</p>
+    <p class="page-subtitle">{{ invoice.service_period.septic_tank.house.head_of_family }} · {{ invoice.period_start|date:"M Y" }}</p>
   </div>
   <div class="page-header-actions">
     {% if invoice.status != 'PAID' %}
@@ -24,7 +24,7 @@
     <div class="card-body">
       <div class="info-grid">
         <div class="info-item"><div class="info-label">No. Invoice</div><div class="info-value">{{ invoice.invoice_number }}</div></div>
-        <div class="info-item"><div class="info-label">Nama</div><div class="info-value">{{ invoice.service_period.septic_tank.house.customer.name }}</div></div>
+        <div class="info-item"><div class="info-label">Nama</div><div class="info-value">{{ invoice.service_period.septic_tank.house.head_of_family }}</div></div>
         <div class="info-item"><div class="info-label">Alamat</div><div class="info-value">{{ invoice.service_period.septic_tank.house.address }}</div></div>
         <div class="info-item"><div class="info-label">Periode</div><div class="info-value">{{ invoice.period_start|date:"d M Y" }} – {{ invoice.period_end|date:"d M Y" }}</div></div>
         <div class="info-item"><div class="info-label">Jumlah Tagihan</div><div class="info-value font-bold" style="font-size:20px;color:var(--teal-600);">Rp{{ invoice.amount|floatformat:0 }}</div></div>
