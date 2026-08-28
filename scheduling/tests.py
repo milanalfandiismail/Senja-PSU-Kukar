@@ -151,3 +151,70 @@ class StaffWorkflowTest(TestCase):
         self.assertTrue(bool(self.wo.service_evidence.photo_after))
 
 
+class AdminVerificationTest(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_superuser(username='admin_verify', password='password123', role='ADMIN')
+        self.staff_user = User.objects.create_user(username='staff_verify', password='password123', role='EMPLOYEE')
+        self.emp = Employee.objects.create(name='Sutrisno', user=self.staff_user, employee_role='FIELD', status='ACTIVE')
+        
+        self.house = House.objects.create(head_of_family='Ahmad Fauzi', address='Jl. Kenanga No. 22', status='ACTIVE')
+        self.st = SepticTank.objects.create(house=self.house, capacity_m3=3.0, tank_type='CONVENTIONAL', condition='GOOD')
+        self.plan = ServicePlan.objects.create(plan_code='REG-01', plan_name='Sedot Reguler', total_amount=360000, payment_period=36, status='ACTIVE')
+        self.period = ServicePeriod.objects.create(
+            septic_tank=self.st, service_plan=self.plan, start_date='2026-08-01', end_date='2029-07-31',
+            service_due_date='2029-08-01', total_amount=360000, paid_amount=0, remaining_amount=360000,
+            payment_status='UNPAID', service_status='UPCOMING'
+        )
+        self.sched = ServiceSchedule.objects.create(service_period=self.period, scheduled_date='2026-09-01', status='SCHEDULED')
+        self.wo = WorkOrder.objects.create(schedule=self.sched, employee=self.emp, wo_number='WO-88888', status='SUBMITTED')
+
+    def test_admin_verify_work_success(self):
+        self.client.login(username='admin_verify', password='password123')
+        response = self.client.post(reverse('scheduling:workorder-verify', kwargs={'pk': self.wo.pk}))
+        self.assertEqual(response.status_code, 302)
+        
+        self.wo.refresh_from_db()
+        self.assertEqual(self.wo.status, 'VERIFIED')
+        self.assertEqual(self.wo.verified_by, self.admin)
+        self.assertIsNotNone(self.wo.verified_at)
+        
+        # Verify schedule, period, and septic tank are updated
+        self.assertEqual(self.wo.schedule.status, 'COMPLETED')
+        self.assertEqual(self.wo.schedule.service_period.service_status, 'COMPLETED')
+        self.st.refresh_from_db()
+        self.assertIsNotNone(self.st.last_service_date)
+        
+        # Verify AuditLog created
+        from core.models import AuditLog
+        self.assertTrue(AuditLog.objects.filter(action='VERIFY_WORK', object_id=str(self.wo.pk)).exists())
+
+    def test_admin_reject_work_requires_reason(self):
+        self.client.login(username='admin_verify', password='password123')
+        
+        # Reject without reason -> Should fail or redirect with warning (we will validate in POST)
+        response = self.client.post(reverse('scheduling:workorder-reject', kwargs={'pk': self.wo.pk}))
+        self.assertEqual(response.status_code, 302) # redirects back
+        self.wo.refresh_from_db()
+        self.assertNotEqual(self.wo.status, 'REJECTED') # Status shouldn't change
+        
+        # Reject with reason
+        response = self.client.post(
+            reverse('scheduling:workorder-reject', kwargs={'pk': self.wo.pk}),
+            {'rejection_reason': 'Foto sesudah tidak jelas.'}
+        )
+        self.assertEqual(response.status_code, 302)
+        self.wo.refresh_from_db()
+        self.assertEqual(self.wo.status, 'REJECTED')
+        self.assertEqual(self.wo.rejection_reason, 'Foto sesudah tidak jelas.')
+        
+        # Verify AuditLog created
+        from core.models import AuditLog
+        self.assertTrue(AuditLog.objects.filter(action='REJECT_WORK', object_id=str(self.wo.pk)).exists())
+
+    def test_staff_cannot_verify_work(self):
+        self.client.login(username='staff_verify', password='password123')
+        response = self.client.post(reverse('scheduling:workorder-verify', kwargs={'pk': self.wo.pk}))
+        self.assertEqual(response.status_code, 403)
+
+
+

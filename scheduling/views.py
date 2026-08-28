@@ -1,5 +1,6 @@
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth.decorators import login_required
+from core.permissions import admin_required
 from django.contrib import messages
 from django.shortcuts import render, redirect, get_object_or_404
 from django.views.generic import ListView, DetailView, CreateView, UpdateView
@@ -273,3 +274,71 @@ def evidence_create(request, wo_pk):
         'wo': wo,
         'title': f"Upload Bukti Layanan — {wo.wo_number}",
     })
+
+
+from django.db import transaction
+
+@admin_required
+def workorder_verify(request, pk):
+    """Verifikasi hasil pekerjaan penyedotan tinja oleh Admin."""
+    wo = get_object_or_404(WorkOrder, pk=pk)
+    
+    if wo.status != 'SUBMITTED':
+        messages.warning(request, f"Work Order {wo.wo_number} tidak sedang menunggu verifikasi.")
+        return redirect('scheduling:workorder-detail', pk=wo.pk)
+        
+    with transaction.atomic():
+        wo.status = 'VERIFIED'
+        wo.verified_by = request.user
+        wo.verified_at = timezone.now()
+        wo.save(update_fields=['status', 'verified_by', 'verified_at', 'updated_at'])
+        
+        # Update schedule status
+        schedule = wo.schedule
+        schedule.status = 'COMPLETED'
+        schedule.save(update_fields=['status', 'updated_at'])
+        
+        # Update service period status
+        period = schedule.service_period
+        period.service_status = 'COMPLETED'
+        period.save(update_fields=['service_status', 'updated_at'])
+        
+        # Update septic tank last_service_date
+        septic_tank = period.septic_tank
+        septic_tank.last_service_date = timezone.now().date()
+        septic_tank.save(update_fields=['last_service_date', 'updated_at'])
+        
+        # Audit logging
+        from core.models import log_audit
+        log_audit(request.user, 'VERIFY_WORK', 'WorkOrder', wo.pk, f"Verifikasi sukses untuk Work Order {wo.wo_number}", request)
+        
+    messages.success(request, f"Pekerjaan untuk Work Order {wo.wo_number} berhasil diverifikasi.")
+    return redirect('scheduling:workorder-detail', pk=wo.pk)
+
+
+@admin_required
+def workorder_reject(request, pk):
+    """Menolak hasil pekerjaan penyedotan tinja oleh Admin."""
+    wo = get_object_or_404(WorkOrder, pk=pk)
+    
+    if wo.status != 'SUBMITTED':
+        messages.warning(request, f"Work Order {wo.wo_number} tidak sedang menunggu verifikasi.")
+        return redirect('scheduling:workorder-detail', pk=wo.pk)
+        
+    if request.method == 'POST':
+        reason = request.POST.get('rejection_reason', '').strip()
+        if not reason:
+            messages.error(request, "Alasan penolakan wajib diisi.")
+            return redirect('scheduling:workorder-detail', pk=wo.pk)
+            
+        wo.status = 'REJECTED'
+        wo.rejection_reason = reason
+        wo.save(update_fields=['status', 'rejection_reason', 'updated_at'])
+        
+        # Audit logging
+        from core.models import log_audit
+        log_audit(request.user, 'REJECT_WORK', 'WorkOrder', wo.pk, f"Penolakan Work Order {wo.wo_number}: {reason}", request)
+        
+        messages.success(request, f"Pekerjaan untuk Work Order {wo.wo_number} telah ditolak.")
+        
+    return redirect('scheduling:workorder-detail', pk=wo.pk)

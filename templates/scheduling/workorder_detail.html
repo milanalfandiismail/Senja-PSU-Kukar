@@ -87,6 +87,57 @@
       {% endif %}
     {% endif %}
 
+    <!-- Panel Kontrol untuk Admin (Verifikasi / Tolak) -->
+    {% if request.user.role == 'ADMIN' %}
+      {% if wo.status == 'SUBMITTED' %}
+      <div class="card mb-4" style="border: 1px solid var(--slate-200);">
+        <div class="card-header"><span class="card-title">Verifikasi Pekerjaan (Admin)</span></div>
+        <div class="card-body">
+          <p class="text-muted mb-4">Laporan pekerjaan dari petugas lapangan telah diajukan. Tinjau foto bukti dan catatan di bawah sebelum melakukan aksi.</p>
+          
+          <div class="flex gap-2">
+            <form method="post" action="{% url 'scheduling:workorder-verify' wo.pk %}" style="display:inline;">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-primary" style="background-color: var(--green-600); border-color: var(--green-600);"><i class="bi bi-patch-check-fill"></i> Setujui & Verifikasi</button>
+            </form>
+            
+            <button type="button" class="btn btn-danger" onclick="document.getElementById('reject-form-panel').style.display='block';"><i class="bi bi-x-circle-fill"></i> Tolak Pekerjaan</button>
+          </div>
+
+          <div id="reject-form-panel" style="display:none; margin-top: 20px; border-top: 1px solid var(--slate-200); padding-top: 15px;">
+            <form method="post" action="{% url 'scheduling:workorder-reject' wo.pk %}">
+              {% csrf_token %}
+              <div class="form-group">
+                <label class="form-label text-danger">Alasan Penolakan *</label>
+                <textarea name="rejection_reason" class="form-control" placeholder="Tulis alasan penolakan secara detail..." required></textarea>
+              </div>
+              <div class="flex gap-2">
+                <button type="submit" class="btn btn-danger">Kirim Penolakan</button>
+                <button type="button" class="btn btn-outline" onclick="document.getElementById('reject-form-panel').style.display='none';">Batal</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+      {% elif wo.status == 'VERIFIED' %}
+      <div class="card mb-4" style="border: 1px solid var(--green-200); background-color: #f6fff8; color: #1e4620;">
+        <div class="card-body py-3">
+          <h3 class="mb-2 text-success" style="color: var(--green-700);"><i class="bi bi-check-circle-fill"></i> Pekerjaan Telah Diverifikasi</h3>
+          <p class="mb-1">Diverifikasi oleh: <strong>{{ wo.verified_by.get_full_name|default:wo.verified_by.username }}</strong></p>
+          <p class="mb-0">Waktu Verifikasi: <strong>{{ wo.verified_at|date:"d M Y H:i" }}</strong></p>
+        </div>
+      </div>
+      {% endif %}
+    {% else %}
+      {% if wo.status == 'VERIFIED' %}
+      <div class="card mb-4 card-alert success">
+        <div class="card-body py-3">
+          <p class="mb-0"><i class="bi bi-check-circle-fill"></i> Pekerjaan ini telah selesai diverifikasi oleh Admin pada {{ wo.verified_at|date:"d M Y H:i" }}.</p>
+        </div>
+      </div>
+      {% endif %}
+    {% endif %}
+
     <!-- Bukti Layanan -->
     <div class="card">
       <div class="card-header">
