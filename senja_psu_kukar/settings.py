@@ -18,6 +18,8 @@ DEBUG = True
 ALLOWED_HOSTS = ['*']
 
 CSRF_TRUSTED_ORIGINS = [
+    'https://pkl.milannn.my.id',
+    'http://pkl.milannn.my.id',
     'https://*.ngrok-free.app',
     'https://*.ngrok.io',
     'https://*.trycloudflare.com',
