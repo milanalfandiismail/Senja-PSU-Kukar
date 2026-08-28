@@ -16,16 +16,22 @@
   <div class="table-wrapper">
     <table>
       <thead>
-        <tr><th>#</th><th>Nama</th><th>No. Telepon</th><th>Jabatan</th><th>Work Order</th><th>Status</th><th>Aksi</th></tr>
+        <tr><th>#</th><th>Kode</th><th>Nama</th><th>No. Telepon</th><th>Jabatan</th><th>Statistik Kerja (V / M / D / T)</th><th>Status</th><th>Aksi</th></tr>
       </thead>
       <tbody>
         {% for emp in employees %}
         <tr>
           <td class="text-muted text-sm">{{ forloop.counter }}</td>
+          <td class="text-sm font-semibold">{{ emp.employee_code }}</td>
           <td class="font-semibold">{{ emp.name }}</td>
           <td>{{ emp.phone }}</td>
           <td><span class="badge badge-primary">{{ emp.get_employee_role_display }}</span></td>
-          <td class="text-sm">{{ emp.work_orders.count }} WO</td>
+          <td class="text-sm">
+            <span class="badge badge-success" title="Selesai Diverifikasi">{{ emp.verified_wo }}</span>
+            <span class="badge badge-warning" title="Menunggu Verifikasi">{{ emp.submitted_wo }}</span>
+            <span class="badge badge-danger" title="Ditolak">{{ emp.rejected_wo }}</span>
+            <span class="badge badge-neutral" title="Total Work Order"><strong>{{ emp.total_wo }}</strong></span>
+          </td>
           <td>
             {% if emp.status == 'ACTIVE' %}<span class="badge badge-success">Aktif</span>
             {% else %}<span class="badge badge-neutral">Tidak Aktif</span>{% endif %}
@@ -33,7 +39,7 @@
           <td><a href="{% url 'employees:employee-update' emp.pk %}" class="btn btn-outline btn-xs">Edit</a></td>
         </tr>
         {% empty %}
-        <tr><td colspan="7"><div class="empty-state"><h3>Belum ada petugas</h3><p>Tambahkan petugas lapangan terlebih dahulu.</p></div></td></tr>
+        <tr><td colspan="8"><div class="empty-state"><h3>Belum ada petugas</h3><p>Tambahkan petugas lapangan terlebih dahulu.</p></div></td></tr>
         {% endfor %}
       </tbody>
     </table>
