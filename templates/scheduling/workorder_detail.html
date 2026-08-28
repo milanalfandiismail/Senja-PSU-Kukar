@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}{{ wo.wo_number }}{% endblock %}
+{% block nav_workorder %}active{% endblock %}
+
+{% block content %}
+<div class="breadcrumb">
+  <a href="{% url 'scheduling:workorder-list' %}">Work Order</a><span>›</span><span>{{ wo.wo_number }}</span>
+</div>
+<div class="page-header">
+  <div class="page-header-info">
+    <h1>{{ wo.wo_number }}</h1>
+    <p class="page-subtitle">Petugas: {{ wo.employee.name }} · {{ wo.schedule.scheduled_date|date:"d M Y" }}</p>
+  </div>
+</div>
+
+<div class="grid-2 mb-4" style="align-items:start;">
+  <!-- Detail WO -->
+  <div class="card">
+    <div class="card-header"><span class="card-title">Informasi Work Order</span></div>
+    <div class="card-body">
+      <div class="info-grid">
+        <div class="info-item"><div class="info-label">No. WO</div><div class="info-value">{{ wo.wo_number }}</div></div>
+        <div class="info-item"><div class="info-label">Petugas</div><div class="info-value">{{ wo.employee.name }}</div></div>
+        <div class="info-item"><div class="info-label">Nama Pemilik</div><div class="info-value">{{ wo.schedule.service_period.septic_tank.house.customer.name }}</div></div>
+        <div class="info-item"><div class="info-label">Alamat</div><div class="info-value">{{ wo.schedule.service_period.septic_tank.house.address }}</div></div>
+        <div class="info-item"><div class="info-label">Wilayah</div><div class="info-value">{{ wo.schedule.service_period.septic_tank.house.area }}</div></div>
+        <div class="info-item"><div class="info-label">Tanggal Jadwal</div><div class="info-value">{{ wo.schedule.scheduled_date|date:"d M Y" }}</div></div>
+        {% if wo.volume_m3 %}<div class="info-item"><div class="info-label">Volume</div><div class="info-value">{{ wo.volume_m3 }} m³</div></div>{% endif %}
+        <div class="info-item"><div class="info-label">Status</div>
+          <div class="info-value">
+            {% if wo.status == 'COMPLETED' %}<span class="badge badge-success">Selesai</span>
+            {% elif wo.status == 'IN_PROGRESS' %}<span class="badge badge-warning">Dalam Proses</span>
+            {% elif wo.status == 'ASSIGNED' %}<span class="badge badge-info">Ditugaskan</span>
+            {% else %}<span class="badge badge-neutral">{{ wo.get_status_display }}</span>{% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Update Status & Bukti -->
+  <div>
+    {% if wo.status != 'COMPLETED' %}
+    <div class="card mb-4">
+      <div class="card-header"><span class="card-title">Update Status</span></div>
+      <div class="card-body">
+        <form method="post" action="{% url 'scheduling:workorder-status' wo.pk %}">
+          {% csrf_token %}
+          <div class="form-group">
+            <label class="form-label">Status Baru</label>
+            <select name="status" class="form-select">
+              {% if wo.status == 'ASSIGNED' %}
+                <option value="IN_PROGRESS">Mulai Penyedotan (IN_PROGRESS)</option>
+              {% endif %}
+              {% if wo.status in 'ASSIGNED,IN_PROGRESS' %}
+                <option value="COMPLETED">Tandai Selesai (COMPLETED)</option>
+              {% endif %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Volume Tinja (m³)</label>
+            <input type="number" name="volume_m3" class="form-control" step="0.01" placeholder="Contoh: 2.50" value="{{ wo.volume_m3|default:'' }}" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Catatan</label>
+            <textarea name="notes" class="form-control">{{ wo.notes }}</textarea>
+          </div>
+          <button type="submit" class="btn btn-primary">Update Status</button>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Bukti Layanan -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Bukti Layanan</span>
+        {% if not wo.service_evidence %}
+        <a href="{% url 'scheduling:evidence-create' wo.pk %}" class="btn btn-outline btn-sm">+ Upload Bukti</a>
+        {% endif %}
+      </div>
+      {% if wo.service_evidence %}
+      {% with ev=wo.service_evidence %}
+      <div class="card-body">
+        <div class="info-grid">
+          <div class="info-item"><div class="info-label">Waktu Pencatatan</div><div class="info-value">{{ ev.recorded_at|date:"d M Y H:i" }}</div></div>
+          {% if ev.latitude %}<div class="info-item"><div class="info-label">Koordinat GPS</div><div class="info-value">{{ ev.latitude }}, {{ ev.longitude }}</div></div>{% endif %}
+          {% if ev.notes %}<div class="info-item" style="grid-column:1/-1;"><div class="info-label">Catatan</div><div class="info-value">{{ ev.notes }}</div></div>{% endif %}
+        </div>
+        <div class="grid-2 mt-3">
+          {% if ev.photo_before %}
+          <div>
+            <div class="info-label mb-2">Foto Sebelum</div>
+            <img src="{{ ev.photo_before.url }}" style="width:100%;border-radius:var(--radius);border:1px solid var(--slate-200);" />
+          </div>
+          {% endif %}
+          {% if ev.photo_after %}
+          <div>
+            <div class="info-label mb-2">Foto Sesudah</div>
+            <img src="{{ ev.photo_after.url }}" style="width:100%;border-radius:var(--radius);border:1px solid var(--slate-200);" />
+          </div>
+          {% endif %}
+        </div>
+      </div>
+      {% endwith %}
+      {% else %}
+      <div class="empty-state" style="padding:25px 20px;">
+        <h3>Belum Ada Bukti</h3>
+        <p><a href="{% url 'scheduling:evidence-create' wo.pk %}">Upload foto dan koordinat GPS</a></p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

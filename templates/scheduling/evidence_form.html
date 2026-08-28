@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block nav_workorder %}active{% endblock %}
+
+{% block content %}
+<div class="breadcrumb">
+  <a href="{% url 'scheduling:workorder-detail' wo.pk %}">{{ wo.wo_number }}</a><span>›</span><span>Upload Bukti</span>
+</div>
+<div style="max-width:640px;">
+  <div class="card">
+    <div class="card-header"><span class="card-title">{{ title }}</span></div>
+    <div class="card-body">
+      <form method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        <div class="form-grid form-grid-2">
+          <div class="form-group">
+            <label class="form-label">Foto Sebelum Penyedotan</label>
+            <input type="file" name="photo_before" class="form-control" accept="image/*" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Foto Sesudah Penyedotan</label>
+            <input type="file" name="photo_after" class="form-control" accept="image/*" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Tanda Tangan Pemilik</label>
+          <input type="file" name="signature" class="form-control" accept="image/*" />
+        </div>
+        <div class="form-grid form-grid-2">
+          <div class="form-group">
+            <label class="form-label">Latitude GPS</label>
+            <input type="number" name="latitude" class="form-control" step="0.0000001" placeholder="-0.5000000" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Longitude GPS</label>
+            <input type="number" name="longitude" class="form-control" step="0.0000001" placeholder="117.1000000" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Catatan Petugas</label>
+          <textarea name="notes" class="form-control" placeholder="Kondisi septic tank, hambatan, dll."></textarea>
+        </div>
+        <hr class="divider"/>
+        <div class="flex gap-2">
+          <button type="submit" class="btn btn-primary">Simpan Bukti</button>
+          <a href="{% url 'scheduling:workorder-detail' wo.pk %}" class="btn btn-outline">Batal</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

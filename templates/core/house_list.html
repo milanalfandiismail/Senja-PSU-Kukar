@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Data Rumah{% endblock %}
+{% block nav_house %}active{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-header-info">
+    <h1>Data Rumah</h1>
+    <p class="page-subtitle">Daftar rumah yang terdaftar dalam sistem</p>
+  </div>
+  <div class="page-header-actions">
+    <a href="{% url 'core:house-create' %}" class="btn btn-primary">
+      <i class="bi bi-plus-lg"></i> Tambah Rumah
+    </a>
+  </div>
+</div>
+
+<div class="card">
+  <form method="get" class="filter-bar">
+    <input type="text" name="q" class="form-control" placeholder="Cari alamat atau nama pemilik..." value="{{ q }}" style="flex:1; max-width:320px;" />
+    <select name="area" class="form-select" style="width:auto;">
+      <option value="">Semua Wilayah</option>
+      {% for a in areas %}
+      <option value="{{ a.pk }}" {% if area_filter == a.pk|stringformat:"s" %}selected{% endif %}>RT {{ a.rt }}/RW {{ a.rw }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+    {% if q or area_filter %}<a href="{% url 'core:house-list' %}" class="btn btn-outline btn-sm">Reset</a>{% endif %}
+  </form>
+
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th>#</th><th>Alamat</th><th>Pemilik</th><th>Wilayah</th>
+          <th>Septic Tank</th><th>Periode Aktif</th><th>Aksi</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for house in houses %}
+        <tr>
+          <td class="text-muted text-sm">{{ forloop.counter }}</td>
+          <td><a href="{% url 'core:house-detail' house.pk %}" class="font-semibold">{{ house.address|truncatechars:35 }}</a></td>
+          <td><a href="{% url 'core:customer-detail' house.customer.pk %}">{{ house.customer.name }}</a></td>
+          <td class="text-sm">RT {{ house.area.rt }}/RW {{ house.area.rw }}</td>
+          <td>
+            {% if house.has_septic_tank %}
+              <span class="badge badge-success">Ada</span>
+            {% else %}
+              <span class="badge badge-neutral">Belum</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if house.has_septic_tank %}
+              {% with period=house.septic_tank.service_periods.first %}
+                {% if period %}
+                  {% if period.payment_status == 'PAID' %}
+                    <span class="badge badge-success">Lunas</span>
+                  {% elif period.payment_status == 'PARTIAL' %}
+                    <span class="badge badge-warning">Sebagian</span>
+                  {% elif period.payment_status == 'OVERDUE' %}
+                    <span class="badge badge-danger">Terlambat</span>
+                  {% else %}
+                    <span class="badge badge-neutral">Belum Bayar</span>
+                  {% endif %}
+                {% else %}
+                  <span class="text-muted text-sm">Belum ada</span>
+                {% endif %}
+              {% endwith %}
+            {% else %}
+              <span class="text-muted text-sm">—</span>
+            {% endif %}
+          </td>
+          <td>
+            <div class="flex gap-2">
+              <a href="{% url 'core:house-detail' house.pk %}" class="btn btn-outline btn-xs">Detail</a>
+              <a href="{% url 'core:house-update' house.pk %}" class="btn btn-outline btn-xs">Edit</a>
+            </div>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7"><div class="empty-state"><h3>Belum ada data rumah</h3></div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

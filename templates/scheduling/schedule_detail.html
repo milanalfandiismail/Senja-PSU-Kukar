@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Detail Jadwal{% endblock %}
+{% block nav_schedule %}active{% endblock %}
+
+{% block content %}
+<div class="breadcrumb">
+  <a href="{% url 'scheduling:schedule-list' %}">Jadwal</a><span>›</span><span>Detail</span>
+</div>
+<div class="page-header">
+  <div class="page-header-info">
+    <h1>Jadwal: {{ schedule.scheduled_date|date:"d M Y" }}</h1>
+    <p class="page-subtitle">{{ schedule.service_period.septic_tank.house.customer.name }} · {{ schedule.service_period.septic_tank.house.address }}</p>
+  </div>
+  <div class="page-header-actions">
+    {% if not schedule.work_order %}
+    <a href="{% url 'scheduling:workorder-create' schedule.pk %}" class="btn btn-primary">+ Assign Petugas</a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="grid-2" style="align-items:start;">
+  <div class="card">
+    <div class="card-header"><span class="card-title">Info Jadwal</span></div>
+    <div class="card-body">
+      <div class="info-grid">
+        <div class="info-item"><div class="info-label">Tanggal</div><div class="info-value">{{ schedule.scheduled_date|date:"d M Y" }}</div></div>
+        <div class="info-item"><div class="info-label">Waktu</div><div class="info-value">{{ schedule.scheduled_time|time:"H:i"|default:"Belum ditentukan" }}</div></div>
+        <div class="info-item"><div class="info-label">Status</div>
+          <div class="info-value">
+            {% if schedule.status == 'COMPLETED' %}<span class="badge badge-success">Selesai</span>
+            {% elif schedule.status == 'SCHEDULED' %}<span class="badge badge-info">Terjadwal</span>
+            {% else %}<span class="badge badge-neutral">{{ schedule.get_status_display }}</span>{% endif %}
+          </div>
+        </div>
+        <div class="info-item"><div class="info-label">Nama</div><div class="info-value">{{ schedule.service_period.septic_tank.house.customer.name }}</div></div>
+        <div class="info-item"><div class="info-label">Alamat</div><div class="info-value">{{ schedule.service_period.septic_tank.house.address }}</div></div>
+        <div class="info-item"><div class="info-label">Wilayah</div><div class="info-value">{{ schedule.service_period.septic_tank.house.area }}</div></div>
+        {% if schedule.notes %}
+        <div class="info-item" style="grid-column:1/-1;"><div class="info-label">Catatan</div><div class="info-value">{{ schedule.notes }}</div></div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><span class="card-title">Work Order</span></div>
+    {% if schedule.work_order %}
+    <div class="card-body">
+      <div class="info-grid">
+        <div class="info-item"><div class="info-label">No. WO</div><div class="info-value"><a href="{% url 'scheduling:workorder-detail' schedule.work_order.pk %}">{{ schedule.work_order.wo_number }}</a></div></div>
+        <div class="info-item"><div class="info-label">Petugas</div><div class="info-value">{{ schedule.work_order.employee.name }}</div></div>
+        <div class="info-item"><div class="info-label">Status</div>
+          <div class="info-value">
+            {% if schedule.work_order.status == 'COMPLETED' %}<span class="badge badge-success">Selesai</span>
+            {% elif schedule.work_order.status == 'IN_PROGRESS' %}<span class="badge badge-warning">Dalam Proses</span>
+            {% else %}<span class="badge badge-info">Ditugaskan</span>{% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+    {% else %}
+    <div class="empty-state" style="padding:30px 20px;">
+      <h3>Belum Ada Work Order</h3>
+      <p><a href="{% url 'scheduling:workorder-create' schedule.pk %}">Assign petugas sekarang</a></p>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

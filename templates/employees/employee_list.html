@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Petugas{% endblock %}
+{% block nav_employee %}active{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-header-info">
+    <h1>Data Petugas</h1>
+    <p class="page-subtitle">Daftar petugas lapangan dan koordinator</p>
+  </div>
+  <div class="page-header-actions">
+    <a href="{% url 'employees:employee-create' %}" class="btn btn-primary">+ Tambah Petugas</a>
+  </div>
+</div>
+<div class="card">
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr><th>#</th><th>Nama</th><th>No. Telepon</th><th>Jabatan</th><th>Work Order</th><th>Status</th><th>Aksi</th></tr>
+      </thead>
+      <tbody>
+        {% for emp in employees %}
+        <tr>
+          <td class="text-muted text-sm">{{ forloop.counter }}</td>
+          <td class="font-semibold">{{ emp.name }}</td>
+          <td>{{ emp.phone }}</td>
+          <td><span class="badge badge-primary">{{ emp.get_employee_role_display }}</span></td>
+          <td class="text-sm">{{ emp.work_orders.count }} WO</td>
+          <td>
+            {% if emp.status == 'ACTIVE' %}<span class="badge badge-success">Aktif</span>
+            {% else %}<span class="badge badge-neutral">Tidak Aktif</span>{% endif %}
+          </td>
+          <td><a href="{% url 'employees:employee-update' emp.pk %}" class="btn btn-outline btn-xs">Edit</a></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7"><div class="empty-state"><h3>Belum ada petugas</h3><p>Tambahkan petugas lapangan terlebih dahulu.</p></div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Jadwal Penyedotan{% endblock %}
+{% block nav_schedule %}active{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-header-info">
+    <h1>Jadwal Penyedotan</h1>
+    <p class="page-subtitle">Daftar jadwal penyedotan septic tank</p>
+  </div>
+  <div class="page-header-actions">
+    <a href="{% url 'scheduling:schedule-create' %}" class="btn btn-primary">+ Buat Jadwal</a>
+  </div>
+</div>
+
+<div class="card">
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr><th>Tanggal</th><th>Waktu</th><th>Nama / Alamat</th><th>Wilayah</th><th>Status</th><th>Work Order</th><th>Aksi</th></tr>
+      </thead>
+      <tbody>
+        {% for sched in schedules %}
+        <tr>
+          <td class="font-semibold">{{ sched.scheduled_date|date:"d M Y" }}</td>
+          <td class="text-sm">{{ sched.scheduled_time|time:"H:i"|default:"—" }}</td>
+          <td>
+            <div class="font-semibold">{{ sched.service_period.septic_tank.house.customer.name }}</div>
+            <div class="text-sm text-muted">{{ sched.service_period.septic_tank.house.address|truncatechars:40 }}</div>
+          </td>
+          <td class="text-sm">RT {{ sched.service_period.septic_tank.house.area.rt }}/RW {{ sched.service_period.septic_tank.house.area.rw }}</td>
+          <td>
+            {% if sched.status == 'COMPLETED' %}<span class="badge badge-success">Selesai</span>
+            {% elif sched.status == 'SCHEDULED' %}<span class="badge badge-info">Terjadwal</span>
+            {% elif sched.status == 'RESCHEDULED' %}<span class="badge badge-warning">Dijadwal Ulang</span>
+            {% elif sched.status == 'CANCELLED' %}<span class="badge badge-danger">Dibatalkan</span>
+            {% else %}<span class="badge badge-neutral">Menunggu</span>{% endif %}
+          </td>
+          <td>
+            {% if sched.work_order %}
+              <a href="{% url 'scheduling:workorder-detail' sched.work_order.pk %}" class="text-sm font-semibold" style="color:var(--teal-600);">{{ sched.work_order.wo_number }}</a>
+            {% else %}
+              <a href="{% url 'scheduling:workorder-create' sched.pk %}" class="btn btn-outline btn-xs">+ Assign</a>
+            {% endif %}
+          </td>
+          <td><a href="{% url 'scheduling:schedule-detail' sched.pk %}" class="btn btn-outline btn-xs">Detail</a></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7"><div class="empty-state"><h3>Belum ada jadwal</h3><p>Buat jadwal dari periode yang sudah jatuh tempo.</p></div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

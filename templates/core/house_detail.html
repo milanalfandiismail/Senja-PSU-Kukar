@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}{{ house.address|truncatechars:40 }}{% endblock %}
+{% block nav_house %}active{% endblock %}
+
+{% block content %}
+<div class="breadcrumb">
+  <a href="{% url 'core:house-list' %}">Rumah</a>
+  <span>›</span><span>{{ house.address|truncatechars:35 }}</span>
+</div>
+
+<div class="page-header">
+  <div class="page-header-info">
+    <h1>{{ house.address }}</h1>
+    <p class="page-subtitle">{{ house.area }} · Pemilik: {{ house.customer.name }}</p>
+  </div>
+  <div class="page-header-actions">
+    <a href="{% url 'core:house-update' house.pk %}" class="btn btn-outline">Edit Rumah</a>
+    {% if not house.has_septic_tank %}
+      <a href="{% url 'core:septictank-create' house.pk %}" class="btn btn-primary">+ Tambah Septic Tank</a>
+    {% else %}
+      <a href="{% url 'billing:period-create' %}" class="btn btn-primary">+ Buat Periode Layanan</a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="grid-2 mb-4" style="align-items:start;">
+  <!-- Info Rumah -->
+  <div class="card">
+    <div class="card-header"><span class="card-title">Informasi Rumah</span></div>
+    <div class="card-body">
+      <div class="info-grid">
+        <div class="info-item"><div class="info-label">Alamat</div><div class="info-value">{{ house.address }}</div></div>
+        <div class="info-item"><div class="info-label">No. Rumah</div><div class="info-value">{{ house.house_number|default:"—" }}</div></div>
+        <div class="info-item"><div class="info-label">Wilayah</div><div class="info-value">{{ house.area }}</div></div>
+        <div class="info-item"><div class="info-label">Pemilik</div><div class="info-value"><a href="{% url 'core:customer-detail' house.customer.pk %}">{{ house.customer.name }}</a></div></div>
+        {% if house.latitude %}
+        <div class="info-item"><div class="info-label">Koordinat</div><div class="info-value">{{ house.latitude }}, {{ house.longitude }}</div></div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Septic Tank -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">Data Septic Tank</span>
+      {% if house.has_septic_tank %}
+        <a href="{% url 'core:septictank-update' house.septic_tank.pk %}" class="btn btn-outline btn-sm">Edit</a>
+      {% endif %}
+    </div>
+    {% if house.has_septic_tank %}
+    {% with st=house.septic_tank %}
+    <div class="card-body">
+      <div class="info-grid">
+        <div class="info-item"><div class="info-label">Jenis</div><div class="info-value">{{ st.get_tank_type_display }}</div></div>
+        <div class="info-item"><div class="info-label">Kondisi</div>
+          <div class="info-value">
+            {% if st.condition == 'GOOD' %}<span class="badge badge-success">Baik</span>
+            {% elif st.condition == 'FAIR' %}<span class="badge badge-warning">Cukup</span>
+            {% else %}<span class="badge badge-danger">Buruk</span>{% endif %}
+          </div>
+        </div>
+        <div class="info-item"><div class="info-label">Kapasitas</div><div class="info-value">{{ st.capacity_m3|default:"—" }} m³</div></div>
+        <div class="info-item"><div class="info-label">Tahun Bangun</div><div class="info-value">{{ st.construction_year|default:"—" }}</div></div>
+        <div class="info-item"><div class="info-label">Terakhir Disedot</div><div class="info-value">{{ st.last_service_date|date:"d M Y"|default:"Belum pernah" }}</div></div>
+      </div>
+    </div>
+    {% endwith %}
+    {% else %}
+    <div class="empty-state" style="padding:30px 20px;">
+      <h3>Belum Ada Septic Tank</h3>
+      <p><a href="{% url 'core:septictank-create' house.pk %}">Tambahkan data septic tank</a> untuk rumah ini.</p>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Service Periods -->
+{% if house.has_septic_tank and service_periods %}
+<div class="card">
+  <div class="card-header">
+    <span class="card-title">Riwayat Periode Layanan</span>
+    <a href="{% url 'billing:period-create' %}" class="btn btn-outline btn-sm">+ Periode Baru</a>
+  </div>
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr><th>Periode</th><th>Paket</th><th>Status Bayar</th><th>Status Layanan</th><th>Jadwal Sedot</th><th>Aksi</th></tr>
+      </thead>
+      <tbody>
+        {% for period in service_periods %}
+        <tr>
+          <td class="font-semibold">{{ period.start_date|date:"M Y" }} – {{ period.end_date|date:"M Y" }}</td>
+          <td class="text-sm">{{ period.service_plan.plan_name }}</td>
+          <td>
+            {% if period.payment_status == 'PAID' %}<span class="badge badge-success">Lunas</span>
+            {% elif period.payment_status == 'PARTIAL' %}<span class="badge badge-warning">Sebagian</span>
+            {% elif period.payment_status == 'OVERDUE' %}<span class="badge badge-danger">Terlambat</span>
+            {% else %}<span class="badge badge-neutral">Belum Bayar</span>{% endif %}
+          </td>
+          <td>
+            {% if period.service_status == 'COMPLETED' %}<span class="badge badge-success">Selesai</span>
+            {% elif period.service_status == 'DUE' %}<span class="badge badge-danger">Jatuh Tempo</span>
+            {% elif period.service_status == 'DUE_SOON' %}<span class="badge badge-warning">Segera</span>
+            {% elif period.service_status == 'SCHEDULED' %}<span class="badge badge-info">Terjadwal</span>
+            {% else %}<span class="badge badge-neutral">{{ period.get_service_status_display }}</span>{% endif %}
+          </td>
+          <td>{{ period.service_due_date|date:"M Y" }}</td>
+          <td><a href="{% url 'billing:period-detail' period.pk %}" class="btn btn-outline btn-xs">Detail</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

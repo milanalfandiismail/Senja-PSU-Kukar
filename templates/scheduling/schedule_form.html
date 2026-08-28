@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block nav_schedule %}active{% endblock %}
+
+{% block content %}
+<div class="breadcrumb">
+  <a href="{% url 'scheduling:schedule-list' %}">Jadwal</a><span>›</span><span>{{ title }}</span>
+</div>
+
+<div style="max-width:720px;">
+  <div class="card">
+    <div class="card-header"><span class="card-title">{{ title }}</span></div>
+    <div class="card-body">
+      {% if not due_periods %}
+      <div class="alert alert-info">
+        Belum ada periode layanan yang mendekati jatuh tempo dan siap dijadwalkan.
+        <a href="{% url 'billing:period-list' %}">Lihat semua periode</a>
+      </div>
+      {% else %}
+      <form method="post">
+        {% csrf_token %}
+        <div class="form-group">
+          <label class="form-label">Periode Layanan yang Jatuh Tempo *</label>
+          <select name="service_period" class="form-select" required>
+            <option value="">— Pilih Periode —</option>
+            {% for p in due_periods %}
+            <option value="{{ p.pk }}">
+              {{ p.septic_tank.house.customer.name }} — {{ p.septic_tank.house.address|truncatechars:40 }}
+              (Jadwal sedot: {{ p.service_due_date|date:"M Y" }} · {{ p.get_service_status_display }})
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-grid form-grid-2">
+          <div class="form-group">
+            <label class="form-label">Tanggal Penyedotan *</label>
+            <input type="date" name="scheduled_date" class="form-control" value="{{ today|date:'Y-m-d' }}" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Waktu (Opsional)</label>
+            <input type="time" name="scheduled_time" class="form-control" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Catatan</label>
+          <textarea name="notes" class="form-control" placeholder="Instruksi atau catatan untuk petugas..."></textarea>
+        </div>
+        <hr class="divider"/>
+        <div class="flex gap-2">
+          <button type="submit" class="btn btn-primary">Buat Jadwal</button>
+          <a href="{% url 'scheduling:schedule-list' %}" class="btn btn-outline">Batal</a>
+        </div>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

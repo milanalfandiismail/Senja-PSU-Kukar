@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Daftar Invoice{% endblock %}
+{% block nav_invoice %}active{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-header-info">
+    <h1>Daftar Invoice</h1>
+    <p class="page-subtitle">Tagihan bulanan seluruh masyarakat</p>
+  </div>
+</div>
+
+<div class="card">
+  <form method="get" class="filter-bar">
+    <input type="text" name="q" class="form-control" placeholder="Cari no. invoice atau nama..." value="{{ q }}" style="max-width:280px;" />
+    <select name="status" class="form-select" style="width:auto;">
+      <option value="">Semua Status</option>
+      <option value="UNPAID" {% if status_filter == 'UNPAID' %}selected{% endif %}>Belum Bayar</option>
+      <option value="PAID" {% if status_filter == 'PAID' %}selected{% endif %}>Lunas</option>
+      <option value="OVERDUE" {% if status_filter == 'OVERDUE' %}selected{% endif %}>Terlambat</option>
+    </select>
+    <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+    {% if q or status_filter %}<a href="{% url 'billing:invoice-list' %}" class="btn btn-outline btn-sm">Reset</a>{% endif %}
+  </form>
+
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr><th>No. Invoice</th><th>Nama</th><th>Bulan</th><th>Jumlah</th><th>Jatuh Tempo</th><th>Status</th><th>Aksi</th></tr>
+      </thead>
+      <tbody>
+        {% for inv in invoices %}
+        <tr>
+          <td class="font-semibold text-sm">{{ inv.invoice_number }}</td>
+          <td>{{ inv.service_period.septic_tank.house.customer.name }}</td>
+          <td class="text-sm">{{ inv.period_start|date:"M Y" }}</td>
+          <td class="font-semibold">Rp{{ inv.amount|floatformat:0 }}</td>
+          <td class="text-sm {% if inv.status == 'OVERDUE' %}text-danger{% endif %}">{{ inv.due_date|date:"d M Y" }}</td>
+          <td>
+            {% if inv.status == 'PAID' %}<span class="badge badge-success">Lunas</span>
+            {% elif inv.status == 'OVERDUE' %}<span class="badge badge-danger">Terlambat</span>
+            {% else %}<span class="badge badge-neutral">Belum Bayar</span>{% endif %}
+          </td>
+          <td>
+            <div class="flex gap-2">
+              <a href="{% url 'billing:invoice-detail' inv.pk %}" class="btn btn-outline btn-xs">Detail</a>
+              {% if inv.status != 'PAID' %}
+              <a href="{% url 'billing:payment-create' inv.pk %}" class="btn btn-success btn-xs">Bayar</a>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7"><div class="empty-state"><h3>Tidak ada invoice</h3></div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if is_paginated %}
+  <div class="pagination-bar">
+    {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}" class="btn btn-outline btn-sm">← Prev</a>{% endif %}
+    <span class="text-sm text-muted">Hal {{ page_obj.number }} dari {{ page_obj.paginator.num_pages }}</span>
+    {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}" class="btn btn-outline btn-sm">Next →</a>{% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

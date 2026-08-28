@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block nav_invoice %}active{% endblock %}
+
+{% block content %}
+<div class="breadcrumb">
+  <a href="{% url 'billing:invoice-list' %}">Invoice</a><span>›</span>
+  <a href="{% url 'billing:invoice-detail' invoice.pk %}">{{ invoice.invoice_number }}</a><span>›</span>
+  <span>Catat Pembayaran</span>
+</div>
+
+<div style="max-width:600px;">
+  <div class="card">
+    <div class="card-header"><span class="card-title">{{ title }}</span></div>
+    <div class="card-body">
+      <!-- Invoice Summary -->
+      <div class="card mb-4" style="background:var(--teal-50);border-color:var(--teal-100);">
+        <div class="card-body">
+          <div class="info-grid">
+            <div class="info-item"><div class="info-label">No. Invoice</div><div class="info-value">{{ invoice.invoice_number }}</div></div>
+            <div class="info-item"><div class="info-label">Nama</div><div class="info-value">{{ invoice.service_period.septic_tank.house.customer.name }}</div></div>
+            <div class="info-item"><div class="info-label">Bulan</div><div class="info-value">{{ invoice.period_start|date:"M Y" }}</div></div>
+            <div class="info-item">
+              <div class="info-label">Jumlah yang Harus Dibayar</div>
+              <div class="info-value font-bold" style="font-size:22px;color:var(--teal-600);">Rp{{ invoice.amount|floatformat:0 }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <form method="post">
+        {% csrf_token %}
+        <div class="form-group">
+          <label class="form-label">Metode Pembayaran *</label>
+          <select name="payment_method" class="form-select" required>
+            <option value="CASH">Tunai (Cash)</option>
+            <option value="TRANSFER">Transfer Bank</option>
+            <option value="QRIS">QRIS</option>
+            <option value="OTHER">Lainnya</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Nomor Referensi</label>
+          <input type="text" name="reference_number" class="form-control" placeholder="No. bukti transfer, kode QRIS, dll." />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Catatan</label>
+          <textarea name="notes" class="form-control" placeholder="Catatan tambahan (opsional)..."></textarea>
+        </div>
+        <div class="alert alert-warning">
+          ⚠️ Pembayaran harus dilunasi penuh sebesar <strong>Rp{{ invoice.amount|floatformat:0 }}</strong>. Pastikan jumlah sudah sesuai sebelum menyimpan.
+        </div>
+        <hr class="divider"/>
+        <div class="flex gap-2">
+          <button type="submit" class="btn btn-success">✅ Konfirmasi Pembayaran</button>
+          <a href="{% url 'billing:invoice-detail' invoice.pk %}" class="btn btn-outline">Batal</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

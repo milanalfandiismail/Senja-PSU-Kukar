@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Daftar Work Order{% endblock %}
+{% block nav_workorder %}active{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-header-info">
+    <h1>Work Order</h1>
+    <p class="page-subtitle">Daftar perintah kerja penyedotan yang sudah dibuat</p>
+  </div>
+</div>
+<div class="card">
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr><th>No. WO</th><th>Nama / Alamat</th><th>Petugas</th><th>Tanggal</th><th>Volume</th><th>Status</th><th>Aksi</th></tr>
+      </thead>
+      <tbody>
+        {% for wo in workorders %}
+        <tr>
+          <td class="font-semibold text-sm">{{ wo.wo_number }}</td>
+          <td>
+            <div class="font-semibold">{{ wo.schedule.service_period.septic_tank.house.customer.name }}</div>
+            <div class="text-sm text-muted">{{ wo.schedule.service_period.septic_tank.house.address|truncatechars:35 }}</div>
+          </td>
+          <td class="text-sm">{{ wo.employee.name }}</td>
+          <td class="text-sm">{{ wo.schedule.scheduled_date|date:"d M Y" }}</td>
+          <td class="text-sm">{{ wo.volume_m3|default:"—" }}{% if wo.volume_m3 %} m³{% endif %}</td>
+          <td>
+            {% if wo.status == 'COMPLETED' %}<span class="badge badge-success">Selesai</span>
+            {% elif wo.status == 'IN_PROGRESS' %}<span class="badge badge-warning">Dalam Proses</span>
+            {% elif wo.status == 'ASSIGNED' %}<span class="badge badge-info">Ditugaskan</span>
+            {% else %}<span class="badge badge-neutral">{{ wo.get_status_display }}</span>{% endif %}
+          </td>
+          <td><a href="{% url 'scheduling:workorder-detail' wo.pk %}" class="btn btn-outline btn-xs">Detail</a></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7"><div class="empty-state"><h3>Belum ada work order</h3></div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

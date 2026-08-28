@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}Periode Layanan{% endblock %}
+{% block nav_period %}active{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-header-info">
+    <h1>Periode Layanan</h1>
+    <p class="page-subtitle">Daftar periode layanan 3 tahunan untuk semua septic tank</p>
+  </div>
+  <div class="page-header-actions">
+    <a href="{% url 'billing:period-create' %}" class="btn btn-primary">+ Buat Periode</a>
+  </div>
+</div>
+
+<div class="card">
+  <form method="get" class="filter-bar">
+    <input type="text" name="q" class="form-control" placeholder="Cari nama atau alamat..." value="{{ q }}" style="max-width:280px;"/>
+    <select name="payment_status" class="form-select" style="width:auto;">
+      <option value="">Semua Status Bayar</option>
+      <option value="UNPAID" {% if payment_status_filter == 'UNPAID' %}selected{% endif %}>Belum Bayar</option>
+      <option value="PARTIAL" {% if payment_status_filter == 'PARTIAL' %}selected{% endif %}>Sebagian</option>
+      <option value="PAID" {% if payment_status_filter == 'PAID' %}selected{% endif %}>Lunas</option>
+      <option value="OVERDUE" {% if payment_status_filter == 'OVERDUE' %}selected{% endif %}>Terlambat</option>
+    </select>
+    <select name="service_status" class="form-select" style="width:auto;">
+      <option value="">Semua Status Layanan</option>
+      <option value="UPCOMING" {% if service_status_filter == 'UPCOMING' %}selected{% endif %}>Akan Datang</option>
+      <option value="DUE_SOON" {% if service_status_filter == 'DUE_SOON' %}selected{% endif %}>Segera Jatuh Tempo</option>
+      <option value="DUE" {% if service_status_filter == 'DUE' %}selected{% endif %}>Jatuh Tempo</option>
+      <option value="SCHEDULED" {% if service_status_filter == 'SCHEDULED' %}selected{% endif %}>Terjadwal</option>
+      <option value="COMPLETED" {% if service_status_filter == 'COMPLETED' %}selected{% endif %}>Selesai</option>
+    </select>
+    <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+    {% if q or payment_status_filter or service_status_filter %}
+    <a href="{% url 'billing:period-list' %}" class="btn btn-outline btn-sm">Reset</a>
+    {% endif %}
+  </form>
+
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr><th>Nama / Alamat</th><th>Paket</th><th>Periode</th><th>Progres Bayar</th><th>Status Bayar</th><th>Status Layanan</th><th>Aksi</th></tr>
+      </thead>
+      <tbody>
+        {% for p in periods %}
+        <tr>
+          <td>
+            <div class="font-semibold">{{ p.septic_tank.house.customer.name }}</div>
+            <div class="text-sm text-muted">{{ p.septic_tank.house.address|truncatechars:40 }}</div>
+          </td>
+          <td class="text-sm">{{ p.service_plan.plan_name }}</td>
+          <td class="text-sm">{{ p.start_date|date:"M Y" }} –<br>{{ p.end_date|date:"M Y" }}</td>
+          <td style="min-width:140px;">
+            <div style="font-size:11.5px; margin-bottom:4px;">Rp{{ p.paid_amount|floatformat:0 }} / Rp{{ p.total_amount|floatformat:0 }}</div>
+            <div class="progress-bar-wrap">
+              {% if p.total_amount > 0 %}
+              <div class="progress-bar-fill" style="width:{% widthratio p.paid_amount p.total_amount 100 %}%;"></div>
+              {% endif %}
+            </div>
+          </td>
+          <td>
+            {% if p.payment_status == 'PAID' %}<span class="badge badge-success">Lunas</span>
+            {% elif p.payment_status == 'PARTIAL' %}<span class="badge badge-warning">Sebagian</span>
+            {% elif p.payment_status == 'OVERDUE' %}<span class="badge badge-danger">Terlambat</span>
+            {% else %}<span class="badge badge-neutral">Belum Bayar</span>{% endif %}
+          </td>
+          <td>
+            {% if p.service_status == 'COMPLETED' %}<span class="badge badge-success">Selesai</span>
+            {% elif p.service_status == 'DUE' %}<span class="badge badge-danger">Jatuh Tempo</span>
+            {% elif p.service_status == 'DUE_SOON' %}<span class="badge badge-warning">Segera</span>
+            {% elif p.service_status == 'SCHEDULED' %}<span class="badge badge-info">Terjadwal</span>
+            {% elif p.service_status == 'OVERDUE' %}<span class="badge badge-danger">Melewati Batas</span>
+            {% else %}<span class="badge badge-neutral">Akan Datang</span>{% endif %}
+          </td>
+          <td><a href="{% url 'billing:period-detail' p.pk %}" class="btn btn-outline btn-xs">Detail</a></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7"><div class="empty-state"><h3>Belum ada periode layanan</h3></div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if is_paginated %}
+  <div class="pagination-bar">
+    {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}" class="btn btn-outline btn-sm">← Prev</a>{% endif %}
+    <span class="text-sm text-muted">Hal {{ page_obj.number }} dari {{ page_obj.paginator.num_pages }}</span>
+    {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}" class="btn btn-outline btn-sm">Next →</a>{% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

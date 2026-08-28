@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block nav_plan %}active{% endblock %}
+
+{% block content %}
+<div class="breadcrumb">
+  <a href="{% url 'billing:plan-list' %}">Paket Layanan</a><span>›</span><span>{{ title }}</span>
+</div>
+<div style="max-width:640px;">
+  <div class="card">
+    <div class="card-header"><span class="card-title">{{ title }}</span></div>
+    <div class="card-body">
+      <form method="post">
+        {% csrf_token %}
+        <div class="form-grid form-grid-2">
+          <div class="form-group">
+            <label class="form-label">Kode Paket *</label>{{ form.plan_code }}
+            {% if form.plan_code.errors %}<div class="invalid-feedback">{{ form.plan_code.errors|first }}</div>{% endif %}
+          </div>
+          <div class="form-group">
+            <label class="form-label">Status</label>{{ form.status }}
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Nama Paket *</label>{{ form.plan_name }}
+        </div>
+        <div class="form-grid form-grid-2">
+          <div class="form-group">
+            <label class="form-label">Total Biaya (Rp) *</label>{{ form.total_amount }}
+          </div>
+          <div class="form-group">
+            <label class="form-label">Periode Pembayaran (bulan)</label>{{ form.payment_period }}
+          </div>
+        </div>
+        <div class="form-grid form-grid-2">
+          <div class="form-group">
+            <label class="form-label">Interval Layanan</label>{{ form.service_interval }}
+          </div>
+          <div class="form-group">
+            <label class="form-label">Satuan Interval</label>{{ form.service_interval_unit }}
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Frekuensi Pembayaran</label>{{ form.payment_frequency }}
+        </div>
+        <hr class="divider"/>
+        <div class="flex gap-2">
+          <button type="submit" class="btn btn-primary">Simpan</button>
+          <a href="{% url 'billing:plan-list' %}" class="btn btn-outline">Batal</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

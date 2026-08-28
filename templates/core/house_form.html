@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block nav_house %}active{% endblock %}
+
+{% block content %}
+<div class="breadcrumb">
+  <a href="{% url 'core:house-list' %}">Rumah</a><span>›</span><span>{{ title }}</span>
+</div>
+<div style="max-width:720px;">
+  <div class="card">
+    <div class="card-header"><span class="card-title">{{ title }}</span></div>
+    <div class="card-body">
+      <form method="post">
+        {% csrf_token %}
+        <div class="form-group">
+          <label class="form-label">Pemilik Rumah *</label>{{ form.customer }}
+          {% if form.customer.errors %}<div class="invalid-feedback">{{ form.customer.errors|first }}</div>{% endif %}
+        </div>
+        <div class="form-group">
+          <label class="form-label">Wilayah RT/RW *</label>{{ form.area }}
+          {% if form.area.errors %}<div class="invalid-feedback">{{ form.area.errors|first }}</div>{% endif %}
+        </div>
+        <div class="form-group">
+          <label class="form-label">Alamat Lengkap *</label>{{ form.address }}
+          {% if form.address.errors %}<div class="invalid-feedback">{{ form.address.errors|first }}</div>{% endif %}
+        </div>
+        <div class="form-grid form-grid-2">
+          <div class="form-group">
+            <label class="form-label">No. Rumah</label>{{ form.house_number }}
+          </div>
+          <div class="form-group">
+            <label class="form-label">Status</label>{{ form.status }}
+          </div>
+        </div>
+        <div class="form-grid form-grid-2">
+          <div class="form-group">
+            <label class="form-label">Latitude</label>{{ form.latitude }}
+          </div>
+          <div class="form-group">
+            <label class="form-label">Longitude</label>{{ form.longitude }}
+          </div>
+        </div>
+        <hr class="divider"/>
+        <div class="flex gap-2">
+          <button type="submit" class="btn btn-primary">Simpan</button>
+          <a href="{% url 'core:house-list' %}" class="btn btn-outline">Batal</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

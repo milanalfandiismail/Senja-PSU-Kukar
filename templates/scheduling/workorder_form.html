@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block nav_workorder %}active{% endblock %}
+
+{% block content %}
+<div class="breadcrumb">
+  <a href="{% url 'scheduling:workorder-list' %}">Work Order</a><span>›</span><span>{{ title }}</span>
+</div>
+<div style="max-width:640px;">
+  <div class="card">
+    <div class="card-header"><span class="card-title">{{ title }}</span></div>
+    <div class="card-body">
+      <!-- Jadwal Summary -->
+      <div class="card mb-4" style="background:var(--teal-50);border-color:var(--teal-100);">
+        <div class="card-body">
+          <div class="info-grid">
+            <div class="info-item"><div class="info-label">Tanggal Jadwal</div><div class="info-value">{{ schedule.scheduled_date|date:"d M Y" }}</div></div>
+            <div class="info-item"><div class="info-label">Nama</div><div class="info-value">{{ schedule.service_period.septic_tank.house.customer.name }}</div></div>
+            <div class="info-item"><div class="info-label">Alamat</div><div class="info-value">{{ schedule.service_period.septic_tank.house.address }}</div></div>
+            <div class="info-item"><div class="info-label">Wilayah</div><div class="info-value">{{ schedule.service_period.septic_tank.house.area }}</div></div>
+          </div>
+        </div>
+      </div>
+
+      <form method="post">
+        {% csrf_token %}
+        <div class="form-group">
+          <label class="form-label">Pilih Petugas *</label>
+          <select name="employee" class="form-select" required>
+            <option value="">— Pilih Petugas —</option>
+            {% for emp in employees %}
+            <option value="{{ emp.pk }}">{{ emp.name }} ({{ emp.get_employee_role_display }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Catatan untuk Petugas</label>
+          <textarea name="notes" class="form-control" placeholder="Instruksi atau catatan tambahan..."></textarea>
+        </div>
+        <hr class="divider"/>
+        <div class="flex gap-2">
+          <button type="submit" class="btn btn-primary">Buat Work Order</button>
+          <a href="{% url 'scheduling:schedule-detail' schedule.pk %}" class="btn btn-outline">Batal</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

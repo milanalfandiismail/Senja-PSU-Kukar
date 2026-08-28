@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Paket Layanan{% endblock %}
+{% block nav_plan %}active{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-header-info">
+    <h1>Paket Layanan</h1>
+    <p class="page-subtitle">Pengaturan tarif layanan penyedotan tinja</p>
+  </div>
+  <div class="page-header-actions">
+    <a href="{% url 'billing:plan-create' %}" class="btn btn-primary">+ Tambah Paket</a>
+  </div>
+</div>
+<div class="card">
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr><th>Kode</th><th>Nama Paket</th><th>Total Biaya</th><th>Periode</th><th>Bayar/Bulan</th><th>Status</th><th>Aksi</th></tr>
+      </thead>
+      <tbody>
+        {% for plan in plans %}
+        <tr>
+          <td class="font-semibold">{{ plan.plan_code }}</td>
+          <td>{{ plan.plan_name }}</td>
+          <td class="font-semibold">Rp{{ plan.total_amount|floatformat:0 }}</td>
+          <td>{{ plan.payment_period }} bulan</td>
+          <td class="font-semibold" style="color:var(--teal-600)">Rp{{ plan.monthly_amount|floatformat:0 }}/bln</td>
+          <td>
+            {% if plan.status == 'ACTIVE' %}<span class="badge badge-success">Aktif</span>
+            {% else %}<span class="badge badge-neutral">Tidak Aktif</span>{% endif %}
+          </td>
+          <td><a href="{% url 'billing:plan-update' plan.pk %}" class="btn btn-outline btn-xs">Edit</a></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7"><div class="empty-state"><h3>Belum ada paket</h3><p>Tambahkan paket layanan untuk memulai.</p></div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

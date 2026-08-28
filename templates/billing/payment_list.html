@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Riwayat Pembayaran{% endblock %}
+{% block nav_payment %}active{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-header-info">
+    <h1>Riwayat Pembayaran</h1>
+    <p class="page-subtitle">Semua transaksi pembayaran yang tercatat</p>
+  </div>
+</div>
+<div class="card">
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr><th>Waktu</th><th>Nama</th><th>No. Invoice</th><th>Metode</th><th>Jumlah</th><th>Ref.</th><th>Status</th></tr>
+      </thead>
+      <tbody>
+        {% for pay in payments %}
+        <tr>
+          <td class="text-sm">{{ pay.paid_at|date:"d M Y H:i" }}</td>
+          <td class="font-semibold">{{ pay.invoice.service_period.septic_tank.house.customer.name }}</td>
+          <td class="text-sm"><a href="{% url 'billing:invoice-detail' pay.invoice.pk %}">{{ pay.invoice.invoice_number }}</a></td>
+          <td class="text-sm">{{ pay.get_payment_method_display }}</td>
+          <td class="font-semibold" style="color:var(--emerald-600);">Rp{{ pay.amount|floatformat:0 }}</td>
+          <td class="text-sm text-muted">{{ pay.reference_number|default:"—" }}</td>
+          <td>
+            {% if pay.status == 'VERIFIED' %}<span class="badge badge-success">Terverifikasi</span>
+            {% elif pay.status == 'REJECTED' %}<span class="badge badge-danger">Ditolak</span>
+            {% else %}<span class="badge badge-warning">Menunggu</span>{% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7"><div class="empty-state"><h3>Belum ada pembayaran</h3></div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

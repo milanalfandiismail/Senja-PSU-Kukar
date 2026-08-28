@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block nav_period %}active{% endblock %}
+
+{% block content %}
+<div class="breadcrumb">
+  <a href="{% url 'billing:period-list' %}">Periode Layanan</a><span>›</span><span>{{ title }}</span>
+</div>
+
+<div style="max-width:720px;">
+  <div class="card">
+    <div class="card-header"><span class="card-title">{{ title }}</span></div>
+    <div class="card-body">
+      <div class="alert alert-info">
+        💡 Sistem akan otomatis membuat <strong>{{ plans.first.payment_period|default:36 }} tagihan bulanan</strong> setelah periode disimpan.
+      </div>
+      <form method="post">
+        {% csrf_token %}
+        <div class="form-group">
+          <label class="form-label">Septic Tank (Rumah) *</label>
+          <select name="septic_tank" id="septic_tank" class="form-select" required>
+            <option value="">— Pilih Rumah —</option>
+            {% for tank in tanks %}
+            <option value="{{ tank.pk }}">{{ tank.house.customer.name }} — {{ tank.house.address|truncatechars:50 }} (RT {{ tank.house.area.rt }}/RW {{ tank.house.area.rw }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Paket Layanan *</label>
+          <select name="service_plan" id="service_plan" class="form-select" required>
+            <option value="">— Pilih Paket —</option>
+            {% for plan in plans %}
+            <option value="{{ plan.pk }}">{{ plan.plan_name }} — Rp{{ plan.total_amount|floatformat:0 }} (Rp{{ plan.monthly_amount|floatformat:0 }}/bln × {{ plan.payment_period }} bln)</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Tanggal Mulai Periode *</label>
+          <input type="date" name="start_date" class="form-control" value="{{ today|date:'Y-m-d' }}" required />
+          <div class="text-sm text-muted mt-1">Periode akan berjalan selama 36 bulan dari tanggal ini.</div>
+        </div>
+        <hr class="divider"/>
+        <div class="flex gap-2">
+          <button type="submit" class="btn btn-primary">Buat Periode & Generate Invoice</button>
+          <a href="{% url 'billing:period-list' %}" class="btn btn-outline">Batal</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

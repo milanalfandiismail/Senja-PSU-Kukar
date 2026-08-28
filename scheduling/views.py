@@ -1,0 +1,209 @@
+from django.contrib.auth.mixins import LoginRequiredMixin
+from django.contrib.auth.decorators import login_required
+from django.contrib import messages
+from django.shortcuts import render, redirect, get_object_or_404
+from django.views.generic import ListView, DetailView, CreateView, UpdateView
+from django.urls import reverse_lazy
+from django.utils import timezone
+
+from .models import ServiceSchedule, WorkOrder, ServiceEvidence
+from billing.models import ServicePeriod
+from employees.models import Employee
+
+
+# ── ServiceSchedule ───────────────────────────────────────────────────────────
+
+class ServiceScheduleListView(LoginRequiredMixin, ListView):
+    model = ServiceSchedule
+    template_name = 'scheduling/schedule_list.html'
+    context_object_name = 'schedules'
+    paginate_by = 20
+
+    def get_queryset(self):
+        return ServiceSchedule.objects.select_related(
+            'service_period__septic_tank__house__customer',
+            'service_period__septic_tank__house__area',
+        ).order_by('scheduled_date')
+
+
+@login_required
+def schedule_create(request):
+    """Buat jadwal penyedotan dari service period yang jatuh tempo."""
+    due_periods = ServicePeriod.objects.filter(
+        status='ACTIVE',
+        service_status__in=['DUE_SOON', 'DUE', 'OVERDUE'],
+    ).exclude(
+        service_schedule__isnull=False
+    ).select_related(
+        'septic_tank__house__customer',
+        'septic_tank__house__area',
+    )
+
+    if request.method == 'POST':
+        period_id = request.POST.get('service_period')
+        scheduled_date = request.POST.get('scheduled_date')
+        scheduled_time = request.POST.get('scheduled_time') or None
+        notes = request.POST.get('notes', '')
+
+        period = get_object_or_404(ServicePeriod, pk=period_id)
+        schedule = ServiceSchedule.objects.create(
+            service_period=period,
+            scheduled_date=scheduled_date,
+            scheduled_time=scheduled_time,
+            status='SCHEDULED',
+            notes=notes,
+        )
+        period.service_status = 'SCHEDULED'
+        period.save(update_fields=['service_status', 'updated_at'])
+        messages.success(request, 'Jadwal penyedotan berhasil dibuat.')
+        return redirect('scheduling:schedule-detail', pk=schedule.pk)
+
+    return render(request, 'scheduling/schedule_form.html', {
+        'due_periods': due_periods,
+        'title': 'Buat Jadwal Penyedotan',
+        'today': timezone.now().date(),
+    })
+
+
+class ServiceScheduleDetailView(LoginRequiredMixin, DetailView):
+    model = ServiceSchedule
+    template_name = 'scheduling/schedule_detail.html'
+    context_object_name = 'schedule'
+
+    def get_queryset(self):
+        return ServiceSchedule.objects.select_related(
+            'service_period__septic_tank__house__customer',
+            'service_period__septic_tank__house__area',
+            'service_period__service_plan',
+        )
+
+
+# ── WorkOrder ─────────────────────────────────────────────────────────────────
+
+class WorkOrderListView(LoginRequiredMixin, ListView):
+    model = WorkOrder
+    template_name = 'scheduling/workorder_list.html'
+    context_object_name = 'workorders'
+    paginate_by = 20
+
+    def get_queryset(self):
+        return WorkOrder.objects.select_related(
+            'schedule__service_period__septic_tank__house__customer',
+            'employee',
+        ).order_by('-created_at')
+
+
+@login_required
+def workorder_create(request, schedule_pk):
+    """Buat work order dan assign petugas untuk sebuah jadwal."""
+    schedule = get_object_or_404(
+        ServiceSchedule.objects.select_related(
+            'service_period__septic_tank__house__customer'
+        ),
+        pk=schedule_pk
+    )
+
+    if hasattr(schedule, 'work_order'):
+        messages.warning(request, 'Jadwal ini sudah memiliki Work Order.')
+        return redirect('scheduling:workorder-detail', pk=schedule.work_order.pk)
+
+    employees = Employee.objects.filter(status='ACTIVE')
+
+    if request.method == 'POST':
+        employee_id = request.POST.get('employee')
+        notes = request.POST.get('notes', '')
+        employee = get_object_or_404(Employee, pk=employee_id)
+
+        # Generate WO number
+        count = WorkOrder.objects.count() + 1
+        wo_number = f"WO-{count:05d}"
+
+        wo = WorkOrder.objects.create(
+            schedule=schedule,
+            employee=employee,
+            wo_number=wo_number,
+            status='ASSIGNED',
+            notes=notes,
+        )
+        messages.success(request, f"Work Order {wo_number} berhasil dibuat.")
+        return redirect('scheduling:workorder-detail', pk=wo.pk)
+
+    return render(request, 'scheduling/workorder_form.html', {
+        'schedule': schedule,
+        'employees': employees,
+        'title': f"Buat Work Order — {schedule}",
+    })
+
+
+class WorkOrderDetailView(LoginRequiredMixin, DetailView):
+    model = WorkOrder
+    template_name = 'scheduling/workorder_detail.html'
+    context_object_name = 'wo'
+
+    def get_queryset(self):
+        return WorkOrder.objects.select_related(
+            'schedule__service_period__septic_tank__house__customer',
+            'schedule__service_period__septic_tank__house__area',
+            'employee',
+        )
+
+
+@login_required
+def workorder_update_status(request, pk):
+    """Update status Work Order (IN_PROGRESS / COMPLETED)."""
+    wo = get_object_or_404(WorkOrder, pk=pk)
+    if request.method == 'POST':
+        new_status = request.POST.get('status')
+        volume = request.POST.get('volume_m3') or None
+        notes = request.POST.get('notes', '')
+
+        wo.status = new_status
+        if volume:
+            wo.volume_m3 = volume
+        wo.notes = notes
+        if new_status == 'IN_PROGRESS' and not wo.start_time:
+            wo.start_time = timezone.now()
+        if new_status == 'COMPLETED':
+            wo.end_time = timezone.now()
+            # Update schedule & period status
+            wo.schedule.status = 'COMPLETED'
+            wo.schedule.save(update_fields=['status'])
+            wo.schedule.service_period.service_status = 'COMPLETED'
+            wo.schedule.service_period.save(update_fields=['service_status', 'updated_at'])
+            # Update septic tank last service date
+            st = wo.schedule.service_period.septic_tank
+            st.last_service_date = timezone.now().date()
+            st.save(update_fields=['last_service_date', 'updated_at'])
+        wo.save()
+        messages.success(request, f"Status Work Order diperbarui menjadi {wo.get_status_display()}.")
+    return redirect('scheduling:workorder-detail', pk=pk)
+
+
+# ── ServiceEvidence ───────────────────────────────────────────────────────────
+
+@login_required
+def evidence_create(request, wo_pk):
+    """Upload bukti layanan untuk satu work order."""
+    wo = get_object_or_404(WorkOrder, pk=wo_pk)
+
+    if hasattr(wo, 'service_evidence'):
+        messages.warning(request, 'Bukti layanan sudah ada.')
+        return redirect('scheduling:workorder-detail', pk=wo.pk)
+
+    if request.method == 'POST':
+        ServiceEvidence.objects.create(
+            work_order=wo,
+            photo_before=request.FILES.get('photo_before'),
+            photo_after=request.FILES.get('photo_after'),
+            signature=request.FILES.get('signature'),
+            latitude=request.POST.get('latitude') or None,
+            longitude=request.POST.get('longitude') or None,
+            notes=request.POST.get('notes', ''),
+        )
+        messages.success(request, 'Bukti layanan berhasil disimpan.')
+        return redirect('scheduling:workorder-detail', pk=wo.pk)
+
+    return render(request, 'scheduling/evidence_form.html', {
+        'wo': wo,
+        'title': f"Upload Bukti Layanan — {wo.wo_number}",
+    })

@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block nav_area %}active{% endblock %}
+
+{% block content %}
+<div class="breadcrumb">
+  <a href="{% url 'core:area-list' %}">Wilayah</a>
+  <span>›</span><span>{{ title }}</span>
+</div>
+<div style="max-width:560px;">
+  <div class="card">
+    <div class="card-header"><span class="card-title">{{ title }}</span></div>
+    <div class="card-body">
+      <form method="post">
+        {% csrf_token %}
+        <div class="form-group">
+          <label class="form-label">Kelurahan <span style="color:var(--rose-500)">*</span></label>
+          {{ form.kelurahan }}
+          {% if form.kelurahan.errors %}<div class="invalid-feedback">{{ form.kelurahan.errors|first }}</div>{% endif %}
+        </div>
+        <div class="form-grid form-grid-2">
+          <div class="form-group">
+            <label class="form-label">RT <span style="color:var(--rose-500)">*</span></label>
+            {{ form.rt }}
+            {% if form.rt.errors %}<div class="invalid-feedback">{{ form.rt.errors|first }}</div>{% endif %}
+          </div>
+          <div class="form-group">
+            <label class="form-label">RW <span style="color:var(--rose-500)">*</span></label>
+            {{ form.rw }}
+            {% if form.rw.errors %}<div class="invalid-feedback">{{ form.rw.errors|first }}</div>{% endif %}
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Status</label>
+          {{ form.status }}
+        </div>
+        <hr class="divider"/>
+        <div class="flex gap-2">
+          <button type="submit" class="btn btn-primary">Simpan</button>
+          <a href="{% url 'core:area-list' %}" class="btn btn-outline">Batal</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block nav_employee %}active{% endblock %}
+
+{% block content %}
+<div class="breadcrumb">
+  <a href="{% url 'employees:employee-list' %}">Petugas</a><span>›</span><span>{{ title }}</span>
+</div>
+<div style="max-width:560px;">
+  <div class="card">
+    <div class="card-header"><span class="card-title">{{ title }}</span></div>
+    <div class="card-body">
+      <form method="post">
+        {% csrf_token %}
+        <div class="form-group">
+          <label class="form-label">Nama Lengkap *</label>{{ form.name }}
+          {% if form.name.errors %}<div class="invalid-feedback">{{ form.name.errors|first }}</div>{% endif %}
+        </div>
+        <div class="form-group">
+          <label class="form-label">No. Telepon *</label>{{ form.phone }}
+          {% if form.phone.errors %}<div class="invalid-feedback">{{ form.phone.errors|first }}</div>{% endif %}
+        </div>
+        <div class="form-grid form-grid-2">
+          <div class="form-group">
+            <label class="form-label">Jabatan</label>{{ form.employee_role }}
+          </div>
+          <div class="form-group">
+            <label class="form-label">Status</label>{{ form.status }}
+          </div>
+        </div>
+        <hr class="divider"/>
+        <div class="flex gap-2">
+          <button type="submit" class="btn btn-primary">Simpan</button>
+          <a href="{% url 'employees:employee-list' %}" class="btn btn-outline">Batal</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

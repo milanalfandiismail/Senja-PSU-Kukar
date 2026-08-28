@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}{{ invoice.invoice_number }}{% endblock %}
+{% block nav_invoice %}active{% endblock %}
+
+{% block content %}
+<div class="breadcrumb">
+  <a href="{% url 'billing:invoice-list' %}">Invoice</a><span>›</span><span>{{ invoice.invoice_number }}</span>
+</div>
+<div class="page-header">
+  <div class="page-header-info">
+    <h1>{{ invoice.invoice_number }}</h1>
+    <p class="page-subtitle">{{ invoice.service_period.septic_tank.house.customer.name }} · {{ invoice.period_start|date:"M Y" }}</p>
+  </div>
+  <div class="page-header-actions">
+    {% if invoice.status != 'PAID' %}
+    <a href="{% url 'billing:payment-create' invoice.pk %}" class="btn btn-primary">💰 Catat Pembayaran</a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="grid-2" style="align-items:start;">
+  <div class="card">
+    <div class="card-header"><span class="card-title">Detail Invoice</span></div>
+    <div class="card-body">
+      <div class="info-grid">
+        <div class="info-item"><div class="info-label">No. Invoice</div><div class="info-value">{{ invoice.invoice_number }}</div></div>
+        <div class="info-item"><div class="info-label">Nama</div><div class="info-value">{{ invoice.service_period.septic_tank.house.customer.name }}</div></div>
+        <div class="info-item"><div class="info-label">Alamat</div><div class="info-value">{{ invoice.service_period.septic_tank.house.address }}</div></div>
+        <div class="info-item"><div class="info-label">Periode</div><div class="info-value">{{ invoice.period_start|date:"d M Y" }} – {{ invoice.period_end|date:"d M Y" }}</div></div>
+        <div class="info-item"><div class="info-label">Jumlah Tagihan</div><div class="info-value font-bold" style="font-size:20px;color:var(--teal-600);">Rp{{ invoice.amount|floatformat:0 }}</div></div>
+        <div class="info-item"><div class="info-label">Jatuh Tempo</div><div class="info-value {% if invoice.status == 'OVERDUE' %}text-danger{% endif %}">{{ invoice.due_date|date:"d M Y" }}</div></div>
+        <div class="info-item"><div class="info-label">Status</div>
+          <div class="info-value">
+            {% if invoice.status == 'PAID' %}<span class="badge badge-success">Lunas</span>
+            {% elif invoice.status == 'OVERDUE' %}<span class="badge badge-danger">Terlambat</span>
+            {% else %}<span class="badge badge-neutral">Belum Bayar</span>{% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><span class="card-title">Riwayat Pembayaran</span></div>
+    {% if payments %}
+    <div class="table-wrapper">
+      <table>
+        <thead><tr><th>Waktu</th><th>Metode</th><th>Jumlah</th><th>Status</th></tr></thead>
+        <tbody>
+          {% for pay in payments %}
+          <tr>
+            <td class="text-sm">{{ pay.paid_at|date:"d M Y H:i" }}</td>
+            <td>{{ pay.get_payment_method_display }}</td>
+            <td class="font-semibold">Rp{{ pay.amount|floatformat:0 }}</td>
+            <td>
+              {% if pay.status == 'VERIFIED' %}<span class="badge badge-success">Terverifikasi</span>
+              {% elif pay.status == 'REJECTED' %}<span class="badge badge-danger">Ditolak</span>
+              {% else %}<span class="badge badge-warning">Menunggu</span>{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty-state" style="padding:30px 20px;">
+      <h3>Belum Ada Pembayaran</h3>
+      {% if invoice.status != 'PAID' %}
+      <p><a href="{% url 'billing:payment-create' invoice.pk %}">Catat pembayaran sekarang</a></p>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
