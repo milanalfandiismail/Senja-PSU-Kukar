@@ -250,6 +250,31 @@ class RBACPermissionsTest(TestCase):
         response = self.client.get(f'/rumah/{self.house1.pk}/')
         self.assertEqual(response.status_code, 200)
 
+    def test_customer_cannot_view_audit_log(self):
+        self.client.login(username='cust_perm', password='password123')
+        response = self.client.get('/audit-log/')
+        self.assertEqual(response.status_code, 403)
+
+    def test_staff_cannot_view_audit_log(self):
+        self.client.login(username='staff_perm', password='password123')
+        response = self.client.get('/audit-log/')
+        self.assertEqual(response.status_code, 403)
+
+    def test_admin_can_view_audit_log(self):
+        self.client.login(username='admin_perm', password='password123')
+        # Create a sample audit log to verify rendering
+        AuditLog.objects.create(
+            user=self.admin,
+            action='TEST_ACTION',
+            object_type='TestObj',
+            object_id='123',
+            details='Test details'
+        )
+        response = self.client.get('/audit-log/')
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'TEST_ACTION')
+        self.assertContains(response, 'Test details')
+
 
 
 

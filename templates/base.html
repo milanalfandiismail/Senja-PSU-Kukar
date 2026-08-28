@@ -83,7 +83,7 @@
         <a href="{% url 'employees:employee-list' %}" class="{% block nav_employee %}{% endblock %}">
           <i class="bi bi-person-badge-fill"></i> Petugas
         </a>
-        <a href="/audit-log/" class="{% block nav_audit_log %}{% endblock %}">
+        <a href="{% url 'core:audit-log' %}" class="{% block nav_audit_log %}{% endblock %}">
           <i class="bi bi-journal-text"></i> Audit Log
         </a>
       </div>

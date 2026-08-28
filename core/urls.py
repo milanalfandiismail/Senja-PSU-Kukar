@@ -29,4 +29,7 @@ urlpatterns = [
     # SepticTank
     path('rumah/<uuid:house_pk>/septic-tank/tambah/', views.SepticTankCreateView.as_view(), name='septictank-create'),
     path('septic-tank/<uuid:pk>/edit/', views.SepticTankUpdateView.as_view(), name='septictank-update'),
+
+    # Audit Log
+    path('audit-log/', views.AuditLogListView.as_view(), name='audit-log'),
 ]

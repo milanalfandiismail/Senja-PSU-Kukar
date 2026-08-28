@@ -150,6 +150,32 @@ class StaffWorkflowTest(TestCase):
         self.assertTrue(bool(self.wo.service_evidence.photo_during))
         self.assertTrue(bool(self.wo.service_evidence.photo_after))
 
+    def test_staff_upload_invalid_file_type_fails(self):
+        self.client.login(username='staff1', password='password123')
+        
+        # Start work order
+        self.client.post(reverse('scheduling:workorder-start', kwargs={'pk': self.wo.pk}))
+        
+        # Upload non-image text file
+        invalid_file = SimpleUploadedFile("danger.txt", b"some-malicious-content", content_type="text/plain")
+        valid_img = SimpleUploadedFile("good.jpg", b'\x89PNG\r\n\x1a\n', content_type="image/jpeg")
+        
+        response = self.client.post(
+            reverse('scheduling:evidence-create', kwargs={'wo_pk': self.wo.pk}),
+            {
+                'photo_before': invalid_file, # Invalid extension
+                'photo_during': valid_img,
+                'photo_after': valid_img,
+                'notes': 'Failed upload',
+                'volume_m3': '3.00'
+            }
+        )
+        self.assertEqual(response.status_code, 200) # Form re-renders on error instead of 302 redirect
+        self.wo.refresh_from_db()
+        self.assertEqual(self.wo.status, 'IN_PROGRESS') # status should not change to SUBMITTED
+        self.assertFalse(hasattr(self.wo, 'service_evidence'))
+
+
 
 class AdminVerificationTest(TestCase):
     def setUp(self):

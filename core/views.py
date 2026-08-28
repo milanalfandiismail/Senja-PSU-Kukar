@@ -204,3 +204,45 @@ class SepticTankUpdateView(AdminRequiredMixin, UpdateView):
 
     def get_success_url(self):
         return reverse_lazy('core:house-detail', kwargs={'pk': self.object.house.pk})
+
+
+from .models import AuditLog
+
+class AuditLogListView(AdminRequiredMixin, ListView):
+    model = AuditLog
+    template_name = 'core/audit_log_list.html'
+    context_object_name = 'audit_logs'
+    paginate_by = 30
+
+    def get_queryset(self):
+        qs = AuditLog.objects.select_related('user').order_by('-created_at')
+        
+        # Filtering
+        action = self.request.GET.get('action', '')
+        if action:
+            qs = qs.filter(action=action)
+            
+        username = self.request.GET.get('username', '')
+        if username:
+            qs = qs.filter(user__username__icontains=username)
+            
+        start_date = self.request.GET.get('start_date', '')
+        if start_date:
+            qs = qs.filter(created_at__date__gte=start_date)
+            
+        end_date = self.request.GET.get('end_date', '')
+        if end_date:
+            qs = qs.filter(created_at__date__lte=end_date)
+            
+        return qs
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx['action_filter'] = self.request.GET.get('action', '')
+        ctx['username_filter'] = self.request.GET.get('username', '')
+        ctx['start_date_filter'] = self.request.GET.get('start_date', '')
+        ctx['end_date_filter'] = self.request.GET.get('end_date', '')
+        
+        # Action choices for filter dropdown
+        ctx['action_choices'] = AuditLog.objects.values_list('action', flat=True).distinct().order_by('action')
+        return ctx
