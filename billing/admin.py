@@ -25,7 +25,7 @@ class ServicePeriodAdmin(admin.ModelAdmin):
         'payment_status', 'service_status', 'paid_amount', 'total_amount'
     ]
     list_filter = ['payment_status', 'service_status', 'status']
-    search_fields = ['septic_tank__house__address', 'septic_tank__house__customer__name']
+    search_fields = ['septic_tank__house__address', 'septic_tank__house__head_of_family']
     readonly_fields = ['paid_amount', 'remaining_amount']
     inlines = [InvoiceInline]
 
