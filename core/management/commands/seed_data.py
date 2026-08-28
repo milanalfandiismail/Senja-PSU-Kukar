@@ -1,6 +1,6 @@
 """
 Management command untuk seed data awal sistem Senja PSU Kukar.
-Membuat: ServicePlan default, House, SepticTank, dan ServicePeriod.
+Membuat: ServicePlan default, Employees, House, SepticTank, dan ServicePeriod (termasuk status selesai disedot).
 """
 from django.core.management.base import BaseCommand
 from django.contrib.auth import get_user_model
@@ -56,7 +56,25 @@ class Command(BaseCommand):
         else:
             self.stdout.write('    Admin user sudah ada')
 
-        #  3. Houses & SepticTanks 
+        #  3. Employees (Seeded early so we can assign completed services)
+        from employees.models import Employee
+        employees_data = [
+            {'name': 'Sutrisno', 'phone': '08111111111', 'role': 'FIELD'},
+            {'name': 'Hendra Wijaya', 'phone': '08122222222', 'role': 'FIELD'},
+            {'name': 'Rizky Koordinator', 'phone': '08133333333', 'role': 'COORDINATOR'},
+        ]
+        for e in employees_data:
+            emp, created = Employee.objects.get_or_create(
+                name=e['name'],
+                defaults={'phone': e['phone'], 'employee_role': e['role'], 'status': 'ACTIVE'}
+            )
+            if created:
+                self.stdout.write(f'   Employee: {emp.name} ({emp.get_employee_role_display()})')
+
+        # Retrieve a field employee for completed tasks
+        field_employee = Employee.objects.filter(employee_role='FIELD').first()
+
+        #  4. Houses & SepticTanks 
         from core.models import House, SepticTank
         from billing.models import ServicePeriod
         from billing.services import generate_invoices
@@ -65,8 +83,8 @@ class Command(BaseCommand):
             {
                 'nik': '6401012001010001', 'head_of_family': 'Budi Santoso', 'phone': '08123456789', 'email': 'budi@email.com',
                 'address': 'Jl. Melati No. 10', 'house_number': '10', 'rt': '01', 'rw': '01', 'kelurahan': 'Kelurahan Panji',
-                'start_offset': -6
-            },  # mulai 6 bulan lalu  DUE_SOON dalam waktu dekat
+                'start_offset': -6, 'completed_service': True
+            },  # Mulai 6 bulan lalu, SUDAH DISEDOT 1 bulan lalu
             {
                 'nik': '6401012001010002', 'head_of_family': 'Sari Dewi', 'phone': '08234567890', 'email': '',
                 'address': 'Jl. Mawar No. 5', 'house_number': '5', 'rt': '01', 'rw': '01', 'kelurahan': 'Kelurahan Panji',
@@ -159,22 +177,41 @@ class Command(BaseCommand):
                         verified_by='Sistem',
                     )
 
-            self.stdout.write(f'   Rumah: {house.head_of_family} | Periode: {start_date.strftime("%b %Y")}  {end_date.strftime("%b %Y")} | {len(invoices)} invoice dibuat')
+            # Simulasi penyedotan selesai
+            if data.get('completed_service'):
+                from scheduling.models import ServiceSchedule, WorkOrder
+                
+                # Buat jadwal penyedotan 1 bulan lalu
+                sched_date = date.today() - relativedelta(months=1)
+                schedule = ServiceSchedule.objects.create(
+                    service_period=period,
+                    scheduled_date=sched_date,
+                    scheduled_time=timezone.now().time(),
+                    status='COMPLETED',
+                    notes='Penyedotan rutin terjadwal.'
+                )
 
-        #  4. Employee 
-        from employees.models import Employee
-        employees_data = [
-            {'name': 'Sutrisno', 'phone': '08111111111', 'role': 'FIELD'},
-            {'name': 'Hendra Wijaya', 'phone': '08122222222', 'role': 'FIELD'},
-            {'name': 'Rizky Koordinator', 'phone': '08133333333', 'role': 'COORDINATOR'},
-        ]
-        for e in employees_data:
-            emp, created = Employee.objects.get_or_create(
-                name=e['name'],
-                defaults={'phone': e['phone'], 'employee_role': e['role'], 'status': 'ACTIVE'}
-            )
-            if created:
-                self.stdout.write(f'   Employee: {emp.name} ({emp.get_employee_role_display()})')
+                # Buat Work Order Selesai
+                WorkOrder.objects.create(
+                    schedule=schedule,
+                    employee=field_employee,
+                    wo_number='WO-' + data['nik'][-6:] + '-01',
+                    start_time=timezone.now() - relativedelta(months=1),
+                    end_time=timezone.now() - relativedelta(months=1),
+                    status='COMPLETED',
+                    volume_m3=Decimal('3.00'),
+                    notes='Penyedotan selesai tanpa kendala lapangan.'
+                )
+
+                # Update septic tank
+                st.last_service_date = sched_date
+                st.save(update_fields=['last_service_date'])
+
+                # Update status periode
+                period.service_status = 'COMPLETED'
+                period.save(update_fields=['service_status'])
+
+            self.stdout.write(f'   Rumah: {house.head_of_family} | Periode: {start_date.strftime("%b %Y")}  {end_date.strftime("%b %Y")} | {len(invoices)} invoice dibuat' + (' [SUDAH DISEDOT]' if data.get('completed_service') else ''))
 
         # Update service statuses
         from billing.services import update_all_service_statuses, update_overdue_invoices
