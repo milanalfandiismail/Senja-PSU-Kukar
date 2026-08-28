@@ -78,7 +78,7 @@ class HouseModelTest(TestCase):
 
 class HouseViewsTest(TestCase):
     def setUp(self):
-        self.admin_user = User.objects.create_superuser(username='admin1', password='adminpassword')
+        self.admin_user = User.objects.create_superuser(username='admin1', password='adminpassword', role='ADMIN')
         self.user = User.objects.create_user(username='warga2', password='password123')
         self.house = House.objects.create(
             head_of_family='Ahmad Fauzi',
@@ -196,5 +196,60 @@ class RBACModelSchemaTest(TestCase):
             details='Pekerjaan diverifikasi'
         )
         self.assertEqual(str(log.action), 'VERIFY_WORK')
+
+
+class RBACPermissionsTest(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_superuser(username='admin_perm', password='password123', role='ADMIN')
+        self.staff_user = User.objects.create_user(username='staff_perm', password='password123', role='EMPLOYEE')
+        self.cust_user = User.objects.create_user(username='cust_perm', password='password123', role='CUSTOMER')
+        self.other_cust = User.objects.create_user(username='other_cust', password='password123', role='CUSTOMER')
+        
+        self.house1 = House.objects.create(
+            head_of_family='Customer Own',
+            user=self.cust_user,
+            address='Jl. Own Address',
+            status='ACTIVE'
+        )
+        self.house2 = House.objects.create(
+            head_of_family='Customer Other',
+            user=self.other_cust,
+            address='Jl. Other Address',
+            status='ACTIVE'
+        )
+
+    def test_customer_cannot_access_employee_list(self):
+        self.client.login(username='cust_perm', password='password123')
+        response = self.client.get('/petugas/')
+        self.assertEqual(response.status_code, 403)
+
+    def test_admin_can_access_employee_list(self):
+        self.client.login(username='admin_perm', password='password123')
+        response = self.client.get('/petugas/')
+        self.assertEqual(response.status_code, 200)
+
+    def test_customer_cannot_view_other_house_detail(self):
+        self.client.login(username='cust_perm', password='password123')
+        response = self.client.get(f'/rumah/{self.house2.pk}/')
+        self.assertEqual(response.status_code, 403)
+
+    def test_customer_can_view_own_house_detail(self):
+        self.client.login(username='cust_perm', password='password123')
+        response = self.client.get(f'/rumah/{self.house1.pk}/')
+        self.assertEqual(response.status_code, 200)
+
+    def test_staff_can_view_any_house_detail(self):
+        self.client.login(username='staff_perm', password='password123')
+        response = self.client.get(f'/rumah/{self.house1.pk}/')
+        self.assertEqual(response.status_code, 200)
+        response2 = self.client.get(f'/rumah/{self.house2.pk}/')
+        self.assertEqual(response2.status_code, 200)
+
+    def test_admin_can_view_any_house_detail(self):
+        self.client.login(username='admin_perm', password='password123')
+        response = self.client.get(f'/rumah/{self.house1.pk}/')
+        self.assertEqual(response.status_code, 200)
+
+
 
 

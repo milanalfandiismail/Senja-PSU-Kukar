@@ -1,4 +1,4 @@
-from django.contrib.auth.mixins import LoginRequiredMixin
+from core.permissions import AdminRequiredMixin
 from django.views.generic import ListView, CreateView, UpdateView
 from django.contrib import messages
 from django.urls import reverse_lazy
@@ -7,14 +7,14 @@ from .models import Employee
 app_name = 'employees'
 
 
-class EmployeeListView(LoginRequiredMixin, ListView):
+class EmployeeListView(AdminRequiredMixin, ListView):
     model = Employee
     template_name = 'employees/employee_list.html'
     context_object_name = 'employees'
     paginate_by = 20
 
 
-class EmployeeCreateView(LoginRequiredMixin, CreateView):
+class EmployeeCreateView(AdminRequiredMixin, CreateView):
     model = Employee
     template_name = 'employees/employee_form.html'
     fields = ['name', 'phone', 'employee_role', 'status']
@@ -30,7 +30,7 @@ class EmployeeCreateView(LoginRequiredMixin, CreateView):
         return ctx
 
 
-class EmployeeUpdateView(LoginRequiredMixin, UpdateView):
+class EmployeeUpdateView(AdminRequiredMixin, UpdateView):
     model = Employee
     template_name = 'employees/employee_form.html'
     fields = ['name', 'phone', 'employee_role', 'status']

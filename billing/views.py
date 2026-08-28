@@ -1,5 +1,6 @@
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth.decorators import login_required
+from core.permissions import AdminRequiredMixin, admin_required
 from django.contrib import messages
 from django.shortcuts import render, redirect, get_object_or_404
 from django.views.generic import ListView, DetailView, CreateView, UpdateView
@@ -21,7 +22,7 @@ class ServicePlanListView(LoginRequiredMixin, ListView):
     context_object_name = 'plans'
 
 
-class ServicePlanCreateView(LoginRequiredMixin, CreateView):
+class ServicePlanCreateView(AdminRequiredMixin, CreateView):
     model = ServicePlan
     template_name = 'billing/plan_form.html'
     fields = ['plan_code', 'plan_name', 'total_amount', 'service_interval',
@@ -38,7 +39,7 @@ class ServicePlanCreateView(LoginRequiredMixin, CreateView):
         return ctx
 
 
-class ServicePlanUpdateView(LoginRequiredMixin, UpdateView):
+class ServicePlanUpdateView(AdminRequiredMixin, UpdateView):
     model = ServicePlan
     template_name = 'billing/plan_form.html'
     fields = ['plan_code', 'plan_name', 'total_amount', 'service_interval',
@@ -116,7 +117,7 @@ class ServicePeriodDetailView(LoginRequiredMixin, DetailView):
         return ctx
 
 
-@login_required
+@admin_required
 def service_period_create(request):
     """Create ServicePeriod + auto-generate 36 invoices."""
     if request.method == 'POST':
@@ -230,7 +231,7 @@ class PaymentListView(LoginRequiredMixin, ListView):
         ).order_by('-paid_at')
 
 
-@login_required
+@admin_required
 def payment_create(request, invoice_pk):
     """Catat pembayaran untuk satu invoice."""
     invoice = get_object_or_404(

@@ -17,7 +17,7 @@ User = get_user_model()
 
 class SchedulingWorkflowTest(TestCase):
     def setUp(self):
-        self.admin_user = User.objects.create_superuser(username='admin1', password='adminpassword')
+        self.admin_user = User.objects.create_superuser(username='admin1', password='adminpassword', role='ADMIN')
         self.client.login(username='admin1', password='adminpassword')
         
         self.house = House.objects.create(

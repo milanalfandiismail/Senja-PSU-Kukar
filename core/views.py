@@ -4,6 +4,8 @@ from django.contrib import messages
 from django.shortcuts import render, redirect, get_object_or_404
 from django.views.generic import ListView, CreateView, UpdateView, DetailView
 from django.contrib.auth.mixins import LoginRequiredMixin
+from core.permissions import AdminRequiredMixin, StaffRequiredMixin
+from django.core.exceptions import PermissionDenied
 from django.urls import reverse_lazy
 from django.db.models import Q
 
@@ -37,7 +39,7 @@ def logout_view(request):
 
 # ── House ─────────────────────────────────────────────────────────────────────
 
-class HouseListView(LoginRequiredMixin, ListView):
+class HouseListView(StaffRequiredMixin, ListView):
     model = House
     template_name = 'core/house_list.html'
     context_object_name = 'houses'
@@ -88,6 +90,12 @@ class HouseDetailView(LoginRequiredMixin, DetailView):
     def get_queryset(self):
         return House.objects.select_related('septic_tank')
 
+    def get_object(self, queryset=None):
+        obj = super().get_object(queryset)
+        if self.request.user.role == 'CUSTOMER' and obj.user != self.request.user:
+            raise PermissionDenied
+        return obj
+
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         if hasattr(self.object, 'septic_tank'):
@@ -97,7 +105,7 @@ class HouseDetailView(LoginRequiredMixin, DetailView):
         return ctx
 
 
-class HouseCreateView(LoginRequiredMixin, CreateView):
+class HouseCreateView(AdminRequiredMixin, CreateView):
     model = House
     template_name = 'core/house_form.html'
     fields = [
@@ -117,7 +125,7 @@ class HouseCreateView(LoginRequiredMixin, CreateView):
         return ctx
 
 
-class HouseUpdateView(LoginRequiredMixin, UpdateView):
+class HouseUpdateView(AdminRequiredMixin, UpdateView):
     model = House
     template_name = 'core/house_form.html'
     fields = [
@@ -158,7 +166,7 @@ def legacy_wilayah_redirect(request, pk=None):
 
 # ── SepticTank ────────────────────────────────────────────────────────────────
 
-class SepticTankCreateView(LoginRequiredMixin, CreateView):
+class SepticTankCreateView(AdminRequiredMixin, CreateView):
     model = SepticTank
     template_name = 'core/septictank_form.html'
     fields = ['capacity_m3', 'tank_type', 'condition', 'construction_year', 'last_service_date']
@@ -179,7 +187,7 @@ class SepticTankCreateView(LoginRequiredMixin, CreateView):
         return reverse_lazy('core:house-detail', kwargs={'pk': self.kwargs['house_pk']})
 
 
-class SepticTankUpdateView(LoginRequiredMixin, UpdateView):
+class SepticTankUpdateView(AdminRequiredMixin, UpdateView):
     model = SepticTank
     template_name = 'core/septictank_form.html'
     fields = ['capacity_m3', 'tank_type', 'condition', 'construction_year', 'last_service_date']
