@@ -1,0 +1,282 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard Saya{% endblock %}
+{% block nav_dashboard %}active{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-header-info">
+    <h1>Selamat Datang, {{ house.head_of_family|default:request.user.username }} 👋</h1>
+    <p class="page-subtitle">Sistem Layanan Sedot Tinja Terjadwal | {{ today|date:"d F Y" }}</p>
+  </div>
+</div>
+
+{% if not house %}
+<div class="card p-4">
+  <div class="empty-state">
+    <h3>Profil Rumah Belum Terdaftar</h3>
+    <p class="text-muted">Akun Anda belum memiliki data Rumah yang terdaftar. Silakan daftarkan rumah Anda secara mandiri di bawah ini untuk memulai layanan.</p>
+    <a href="{% url 'core:house-create' %}" class="btn btn-primary mt-3">Daftarkan Rumah Mandiri</a>
+  </div>
+</div>
+{% else %}
+
+<!-- Notifikasi Status Verifikasi Rumah -->
+{% if house.verification_status == 'PENDING' %}
+<div class="card mb-4 card-alert info" style="border: 1px solid var(--warning-200); background-color: #fffbeb; color: #b45309;">
+  <div class="card-body py-3">
+    <p class="mb-0"><i class="bi bi-exclamation-triangle-fill"></i> Pendaftaran rumah Anda sedang <strong>Menunggu Verifikasi</strong> oleh Admin. Layanan & tagihan akan diaktifkan setelah rumah disetujui.</p>
+  </div>
+</div>
+{% elif house.verification_status == 'REJECTED' %}
+<div class="card mb-4 card-alert danger" style="border: 1px solid #fca5a5; background-color: #fef2f2; color: #b91c1c;">
+  <div class="card-body py-3">
+    <p class="mb-0"><i class="bi bi-x-circle-fill"></i> Pendaftaran rumah Anda <strong>Ditolak</strong> oleh Admin. Alasan: <strong>{{ house.rejection_reason }}</strong>. Anda dapat mengedit kembali profil rumah Anda.</p>
+    <a href="{% url 'core:house-update' house.pk %}" class="btn btn-danger btn-xs mt-2">Edit Rumah</a>
+  </div>
+</div>
+{% endif %}
+
+<!-- Billing & Service Stats -->
+<div class="stats-grid mb-4" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 15px;">
+  <div class="stat-card card-info">
+    <div class="stat-icon"><i class="bi bi-house-door-fill" style="font-size:24px;"></i></div>
+    <div class="stat-value" style="font-size: 15px; word-break: break-all;">{{ house.address }}</div>
+    <div class="stat-label">Alamat Rumah</div>
+    <div class="stat-sub">
+      RT {{ house.rt }} / RW {{ house.rw }}
+      {% if house.verification_status == 'PENDING' %}<span class="badge badge-warning">Pending</span>
+      {% elif house.verification_status == 'VERIFIED' %}<span class="badge badge-success">Verified</span>
+      {% elif house.verification_status == 'REJECTED' %}<span class="badge badge-danger">Rejected</span>{% endif %}
+    </div>
+  </div>
+
+  <div class="stat-card card-warning">
+    <div class="stat-icon"><i class="bi bi-credit-card-2-front-fill" style="font-size:24px;"></i></div>
+    <div class="stat-value">Rp{{ remaining_amount|floatformat:0 }}</div>
+    <div class="stat-label">Sisa Tagihan Belum Dibayar</div>
+    <div class="stat-sub">dari {{ unpaid_count }} tagihan belum lunas</div>
+  </div>
+
+  <div class="stat-card card-success">
+    <div class="stat-icon"><i class="bi bi-calendar-event-fill" style="font-size:24px;"></i></div>
+    <div class="stat-value">
+      {% if active_period %}
+        {{ active_period.service_due_date|date:"d M Y" }}
+      {% else %}
+        Belum Terjadwal
+      {% endif %}
+    </div>
+    <div class="stat-label">Jadwal Sedot Berikutnya</div>
+    <div class="stat-sub">
+      {% if active_period %}
+        Status Layanan: <strong>{{ active_period.get_service_status_display }}</strong>
+      {% else %}
+        Layanan belum diaktifkan
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Pembayaran Mandiri Widget -->
+  <div class="stat-card card-primary" style="background-color: #f0fdf4; border: 1px solid #bbf7d0;">
+    <div class="stat-icon" style="color: #15803d;"><i class="bi bi-wallet2" style="font-size:24px;"></i></div>
+    <div class="stat-value" style="font-size: 16px; margin-top: 5px; color: #166534;">Konfirmasi Bayar</div>
+    <div class="stat-label" style="font-size: 11px;">Punya bukti transfer baru?</div>
+    <div class="stat-sub" style="margin-top: 10px;">
+      <a href="{% url 'billing:user-payment-create' %}" class="btn btn-success btn-xs w-full" style="background-color:#16a34a; border-color:#16a34a; color:white; font-weight:600;">
+        Unggah Bukti Bayar
+      </a>
+    </div>
+  </div>
+
+  <!-- WhatsApp Widget -->
+  <div class="stat-card" style="border: 1px solid #86efac; background-color: #f0fdf4;">
+    <div class="stat-icon" style="color: #22c55e;"><i class="bi bi-whatsapp" style="font-size:24px;"></i></div>
+    <div class="stat-value" style="font-size: 16px; margin-top: 5px; color: #15803d;">Butuh Bantuan?</div>
+    <div class="stat-label" style="font-size: 11px;">Hubungi Admin via WA</div>
+    <div class="stat-sub" style="margin-top: 10px;">
+      <a href="https://wa.me/{{ whatsapp_number }}?text=Halo%20Admin%20Senja%20PSU,%20saya%20butuh%20bantuan%20terkait%20layanan%20sedot%20tinja." target="_blank" class="btn btn-outline btn-xs w-full" style="border-color:#22c55e; color:#15803d; font-weight:600;">
+        Chat WhatsApp
+      </a>
+    </div>
+  </div>
+</div>
+
+<div class="grid-2 mt-4" style="align-items: start; gap: 20px;">
+  <!-- Detail Rumah & Septic Tank -->
+  <div class="card">
+    <div class="card-header"><span class="card-title">🏡 Detail Rumah & Septic Tank</span></div>
+    <div class="card-body">
+      <div class="info-grid">
+        <div class="info-item"><div class="info-label">Kepala Keluarga</div><div class="info-value">{{ house.head_of_family }}</div></div>
+        <div class="info-item"><div class="info-label">NIK</div><div class="info-value">{{ house.nik }}</div></div>
+        <div class="info-item"><div class="info-label">No. HP</div><div class="info-value">{{ house.phone }}</div></div>
+        {% if house.septic_tank %}
+        <div class="info-item"><div class="info-label">Kapasitas Tangki</div><div class="info-value">{{ house.septic_tank.capacity_m3 }} m³</div></div>
+        <div class="info-item"><div class="info-label">Tipe Septic Tank</div><div class="info-value">{{ house.septic_tank.get_tank_type_display }}</div></div>
+        <div class="info-item"><div class="info-label">Kondisi</div><div class="info-value">{{ house.septic_tank.get_condition_display }}</div></div>
+        <div class="info-item"><div class="info-label">Penyedotan Terakhir</div><div class="info-value">{{ house.septic_tank.last_service_date|date:"d M Y"|default:"Belum pernah disedot" }}</div></div>
+        {% else %}
+        <div class="info-item" style="grid-column: 1/-1;">
+          <div class="info-label">Data Septic Tank</div>
+          <div class="info-value text-muted" style="display:flex; justify-content:space-between; align-items:center;">
+            <span>Belum ada data septic tank.</span>
+            {% if request.user == house.user %}
+              <a href="{% url 'core:septictank-create' house.pk %}" class="btn btn-outline btn-xs">+ Tambah Septic Tank</a>
+            {% endif %}
+          </div>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Tagihan Terakhir -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">💳 Tagihan Terakhir</span>
+    </div>
+    {% if invoices %}
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>No. Invoice</th>
+            <th>Jumlah</th>
+            <th>Bulan Tagihan</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for inv in invoices %}
+          <tr>
+            <td><span class="font-semibold">{{ inv.invoice_number }}</span></td>
+            <td class="font-semibold">Rp{{ inv.amount|floatformat:0 }}</td>
+            <td class="text-sm">{{ inv.period_start|date:"F Y" }}</td>
+            <td>
+              {% if inv.status == 'PAID' %}
+                <span class="badge badge-success">Lunas</span>
+              {% elif inv.status == 'OVERDUE' %}
+                <span class="badge badge-danger">Terlambat</span>
+              {% else %}
+                <span class="badge badge-warning">Belum Bayar</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty-state" style="padding: 40px 20px;">
+      <h3>Belum Ada Tagihan</h3>
+      <p class="text-muted">Tagihan bulanan Anda akan muncul di sini setelah periode layanan diaktifkan.</p>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Riwayat Konfirmasi Pembayaran Mandiri -->
+<div class="card mt-4">
+  <div class="card-header"><span class="card-title">💵 Riwayat Pengajuan Pembayaran</span></div>
+  {% if payments %}
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th>Tanggal Pengajuan</th>
+          <th>Paket Layanan</th>
+          <th>Jumlah Pembayaran</th>
+          <th>Metode</th>
+          <th>Status</th>
+          <th>Keterangan</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for pay in payments %}
+        <tr>
+          <td class="text-sm">{{ pay.paid_at|date:"d M Y H:i" }}</td>
+          <td class="font-semibold">{{ pay.service_plan.plan_name|default:"Cicilan Layanan" }}</td>
+          <td class="font-semibold text-emerald-700">Rp{{ pay.amount|floatformat:0 }}</td>
+          <td>{{ pay.get_payment_method_display }}</td>
+          <td>
+            {% if pay.status == 'VERIFIED' %}
+              <span class="badge badge-success">Disetujui</span>
+            {% elif pay.status == 'REJECTED' %}
+              <span class="badge badge-danger">Ditolak</span>
+            {% else %}
+              <span class="badge badge-warning">Menunggu Verifikasi</span>
+            {% endif %}
+          </td>
+          <td class="text-sm text-muted">
+            {% if pay.status == 'REJECTED' and pay.rejection_reason %}
+              <span class="text-danger">Ditolak: {{ pay.rejection_reason }}</span>
+            {% else %}
+              {{ pay.notes|default:"—" }}
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="card-body">
+    <p class="text-muted text-sm mb-0">Anda belum pernah mengajukan konfirmasi pembayaran mandiri.</p>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Riwayat Jadwal & Layanan -->
+{% if periods %}
+<div class="card mt-4">
+  <div class="card-header"><span class="card-title">📋 Riwayat Layanan Penyedotan Terjadwal</span></div>
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th>Paket Layanan</th>
+          <th>Tanggal Mulai</th>
+          <th>Tanggal Berakhir</th>
+          <th>Jadwal Sedot</th>
+          <th>Status Pembayaran</th>
+          <th>Status Layanan</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in periods %}
+        <tr>
+          <td class="font-semibold">{{ p.service_plan.plan_name }}</td>
+          <td>{{ p.start_date|date:"d M Y" }}</td>
+          <td>{{ p.end_date|date:"d M Y" }}</td>
+          <td class="font-semibold">{{ p.service_due_date|date:"d M Y" }}</td>
+          <td>
+            {% if p.payment_status == 'PAID' %}
+              <span class="badge badge-success">Lunas</span>
+            {% elif p.payment_status == 'PARTIAL' %}
+              <span class="badge badge-warning">Dicicil</span>
+            {% else %}
+              <span class="badge badge-danger">Belum Lunas</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if p.service_status == 'COMPLETED' %}
+              <span class="badge badge-success">Selesai</span>
+            {% elif p.service_status == 'UPCOMING' %}
+              <span class="badge badge-info">Akan Datang</span>
+            {% elif p.service_status == 'ASSIGNED' or p.service_status == 'IN_PROGRESS' %}
+              <span class="badge badge-warning">Proses Petugas</span>
+            {% else %}
+              <span class="badge badge-neutral">{{ p.get_service_status_display }}</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+{% endif %}
+{% endblock %}

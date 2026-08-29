@@ -39,6 +39,8 @@
         <i class="bi bi-grid-1x2-fill"></i> Dashboard
       </a>
     </li>
+
+    {% if request.user.role == 'ADMIN' %}
     <li class="nav-item">
       <a href="{% url 'core:house-list' %}" class="nav-link {% block nav_house %}{% endblock %}">
         <i class="bi bi-house-fill"></i> Rumah / Warga
@@ -81,8 +83,25 @@
         <a href="{% url 'employees:employee-list' %}" class="{% block nav_employee %}{% endblock %}">
           <i class="bi bi-person-badge-fill"></i> Petugas
         </a>
+        <a href="{% url 'core:audit-log' %}" class="{% block nav_audit_log %}{% endblock %}">
+          <i class="bi bi-journal-text"></i> Audit Log
+        </a>
       </div>
     </li>
+    {% endif %}
+
+    {% if request.user.role == 'EMPLOYEE' %}
+    <li class="nav-item">
+      <a href="{% url 'scheduling:schedule-list' %}" class="nav-link {% block nav_employee_schedule %}{% endblock %}">
+        <i class="bi bi-calendar-event-fill"></i> Jadwal Lapangan
+      </a>
+    </li>
+    <li class="nav-item">
+      <a href="{% url 'scheduling:workorder-list' %}" class="nav-link {% block nav_employee_workorder %}{% endblock %}">
+        <i class="bi bi-clipboard2-data-fill"></i> Pekerjaan Saya
+      </a>
+    </li>
+    {% endif %}
   </ul>
 
   <!-- Navbar Right: User -->

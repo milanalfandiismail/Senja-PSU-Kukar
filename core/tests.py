@@ -1,6 +1,7 @@
 from django.test import TestCase
 from django.contrib.auth import get_user_model
-from core.models import House, SepticTank
+from core.models import House, SepticTank, AuditLog
+
 
 # Patch Django's Context.__copy__ for Python 3.14 compatibility
 from django.template.context import Context
@@ -77,7 +78,7 @@ class HouseModelTest(TestCase):
 
 class HouseViewsTest(TestCase):
     def setUp(self):
-        self.admin_user = User.objects.create_superuser(username='admin1', password='adminpassword')
+        self.admin_user = User.objects.create_superuser(username='admin1', password='adminpassword', role='ADMIN')
         self.user = User.objects.create_user(username='warga2', password='password123')
         self.house = House.objects.create(
             head_of_family='Ahmad Fauzi',
@@ -174,4 +175,202 @@ class HouseViewsTest(TestCase):
         # Test /wilayah/ -> /rumah/
         response_wilayah = self.client.get('/wilayah/')
         self.assertRedirects(response_wilayah, '/rumah/', status_code=302, target_status_code=200)
+
+
+class RBACModelSchemaTest(TestCase):
+    def test_user_role_properties(self):
+        admin = User.objects.create_user(username='admin_test', role='ADMIN')
+        staff = User.objects.create_user(username='staff_test', role='EMPLOYEE')
+        cust = User.objects.create_user(username='cust_test', role='CUSTOMER')
+        self.assertTrue(admin.is_admin)
+        self.assertTrue(staff.is_field_employee)
+        self.assertTrue(cust.is_customer_user)
+
+    def test_audit_log_creation(self):
+        admin = User.objects.create_user(username='admin_log', role='ADMIN')
+        log = AuditLog.objects.create(
+            user=admin,
+            action='VERIFY_WORK',
+            object_type='WorkOrder',
+            object_id='WO-001',
+            details='Pekerjaan diverifikasi'
+        )
+        self.assertEqual(str(log.action), 'VERIFY_WORK')
+
+
+class RBACPermissionsTest(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_superuser(username='admin_perm', password='password123', role='ADMIN')
+        self.staff_user = User.objects.create_user(username='staff_perm', password='password123', role='EMPLOYEE')
+        self.cust_user = User.objects.create_user(username='cust_perm', password='password123', role='CUSTOMER')
+        self.other_cust = User.objects.create_user(username='other_cust', password='password123', role='CUSTOMER')
+        
+        self.house1 = House.objects.create(
+            head_of_family='Customer Own',
+            user=self.cust_user,
+            address='Jl. Own Address',
+            status='ACTIVE'
+        )
+        self.house2 = House.objects.create(
+            head_of_family='Customer Other',
+            user=self.other_cust,
+            address='Jl. Other Address',
+            status='ACTIVE'
+        )
+
+    def test_customer_cannot_access_employee_list(self):
+        self.client.login(username='cust_perm', password='password123')
+        response = self.client.get('/petugas/')
+        self.assertEqual(response.status_code, 403)
+
+    def test_admin_can_access_employee_list(self):
+        self.client.login(username='admin_perm', password='password123')
+        response = self.client.get('/petugas/')
+        self.assertEqual(response.status_code, 200)
+
+    def test_customer_cannot_view_other_house_detail(self):
+        self.client.login(username='cust_perm', password='password123')
+        response = self.client.get(f'/rumah/{self.house2.pk}/')
+        self.assertEqual(response.status_code, 403)
+
+    def test_customer_can_view_own_house_detail(self):
+        self.client.login(username='cust_perm', password='password123')
+        response = self.client.get(f'/rumah/{self.house1.pk}/')
+        self.assertEqual(response.status_code, 200)
+
+    def test_staff_can_view_any_house_detail(self):
+        self.client.login(username='staff_perm', password='password123')
+        response = self.client.get(f'/rumah/{self.house1.pk}/')
+        self.assertEqual(response.status_code, 200)
+        response2 = self.client.get(f'/rumah/{self.house2.pk}/')
+        self.assertEqual(response2.status_code, 200)
+
+    def test_admin_can_view_any_house_detail(self):
+        self.client.login(username='admin_perm', password='password123')
+        response = self.client.get(f'/rumah/{self.house1.pk}/')
+        self.assertEqual(response.status_code, 200)
+
+    def test_customer_cannot_view_audit_log(self):
+        self.client.login(username='cust_perm', password='password123')
+        response = self.client.get('/audit-log/')
+        self.assertEqual(response.status_code, 403)
+
+    def test_staff_cannot_view_audit_log(self):
+        self.client.login(username='staff_perm', password='password123')
+        response = self.client.get('/audit-log/')
+        self.assertEqual(response.status_code, 403)
+
+    def test_admin_can_view_audit_log(self):
+        self.client.login(username='admin_perm', password='password123')
+        # Create a sample audit log to verify rendering
+        AuditLog.objects.create(
+            user=self.admin,
+            action='TEST_ACTION',
+            object_type='TestObj',
+            object_id='123',
+            details='Test details'
+        )
+        response = self.client.get('/audit-log/')
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'TEST_ACTION')
+        self.assertContains(response, 'Test details')
+
+    def test_customer_create_house_is_pending(self):
+        new_cust = User.objects.create_user(username='new_cust', password='password123', role='CUSTOMER')
+        self.client.login(username='new_cust', password='password123')
+        data = {
+            'head_of_family': 'Budi Santoso',
+            'family_name': 'Keluarga Budi',
+            'nik': '6401012001010001',
+            'phone': '08123456789',
+            'email': 'budi@email.com',
+            'address': 'Jl. Melati No. 10',
+            'house_number': '10',
+            'rt': '01',
+            'rw': '01',
+            'kelurahan': 'Kelurahan Panji',
+            'kecamatan': 'Tenggarong',
+            'kabupaten': 'Kabupaten Kutai Kartanegara',
+            'provinsi': 'Kalimantan Timur',
+        }
+        response = self.client.post('/rumah/tambah/', data=data)
+        self.assertEqual(response.status_code, 302)
+        house = House.objects.get(nik='6401012001010001')
+        self.assertEqual(house.verification_status, 'PENDING')
+        self.assertEqual(house.user, new_cust)
+
+    def test_admin_verify_house(self):
+        self.house1.verification_status = 'PENDING'
+        self.house1.save()
+        self.client.login(username='admin_perm', password='password123')
+        response = self.client.get(f'/rumah/{self.house1.pk}/verifikasi/')
+        self.assertEqual(response.status_code, 302)
+        self.house1.refresh_from_db()
+        self.assertEqual(self.house1.verification_status, 'VERIFIED')
+        self.assertEqual(self.house1.verified_by, self.admin)
+
+    def test_admin_reject_house(self):
+        self.house1.verification_status = 'PENDING'
+        self.house1.save()
+        self.client.login(username='admin_perm', password='password123')
+        response = self.client.post(f'/rumah/{self.house1.pk}/tolak/', {'rejection_reason': 'Data tidak valid'})
+        self.assertEqual(response.status_code, 302)
+        self.house1.refresh_from_db()
+        self.assertEqual(self.house1.verification_status, 'REJECTED')
+        self.assertEqual(self.house1.rejection_reason, 'Data tidak valid')
+
+    def test_non_admin_cannot_verify_house(self):
+        self.house1.verification_status = 'PENDING'
+        self.house1.save()
+        self.client.login(username='cust_perm', password='password123')
+        response = self.client.get(f'/rumah/{self.house1.pk}/verifikasi/')
+        self.assertEqual(response.status_code, 403)
+        
+        response_reject = self.client.post(f'/rumah/{self.house1.pk}/tolak/', {'rejection_reason': 'Data tidak valid'})
+        self.assertEqual(response_reject.status_code, 403)
+
+    def test_customer_update_house_resets_verification_status(self):
+        self.client.login(username='cust_perm', password='password123')
+        data = {
+            'head_of_family': 'Ahmad Fauzi Update',
+            'family_name': 'Keluarga Ahmad',
+            'nik': '6401012001010002',
+            'phone': '08123456789',
+            'email': 'ahmad@email.com',
+            'address': 'Jl. Kenanga No. 22 Baru',
+            'house_number': '22B',
+            'rt': '02',
+            'rw': '01',
+            'kelurahan': 'Kelurahan Panji',
+            'kecamatan': 'Tenggarong',
+            'kabupaten': 'Kabupaten Kutai Kartanegara',
+            'provinsi': 'Kalimantan Timur',
+        }
+        response = self.client.post(f'/rumah/{self.house1.pk}/edit/', data=data)
+        self.assertEqual(response.status_code, 302)
+        self.house1.refresh_from_db()
+        self.assertEqual(self.house1.head_of_family, 'Ahmad Fauzi Update')
+        self.assertEqual(self.house1.verification_status, 'PENDING')
+
+    def test_customer_cannot_update_other_house(self):
+        # house2 belongs to other user
+        self.client.login(username='cust_perm', password='password123')
+        data = {
+            'head_of_family': 'Hacker Update',
+            'nik': '6401012001010003',
+            'address': 'Jl. Hack No. 99',
+            'rt': '02',
+            'rw': '01',
+            'kelurahan': 'Kelurahan Panji',
+            'kecamatan': 'Tenggarong',
+            'kabupaten': 'Kabupaten Kutai Kartanegara',
+            'provinsi': 'Kalimantan Timur',
+        }
+        response = self.client.post(f'/rumah/{self.house2.pk}/edit/', data=data)
+        self.assertEqual(response.status_code, 403)
+
+
+
+
+
 

@@ -6,50 +6,140 @@
 <div class="page-header">
   <div class="page-header-info">
     <h1>Jadwal Penyedotan</h1>
-    <p class="page-subtitle">Daftar jadwal penyedotan septic tank</p>
+    <p class="page-subtitle">Daftar jadwal penyedotan septic tank (7 hari ke depan)</p>
   </div>
+  {% if request.user.role == 'ADMIN' %}
   <div class="page-header-actions">
     <a href="{% url 'scheduling:schedule-create' %}" class="btn btn-primary">+ Buat Jadwal</a>
   </div>
+  {% endif %}
 </div>
 
-<div class="card">
-  <div class="table-wrapper">
-    <table>
-      <thead>
-        <tr><th>Tanggal</th><th>Waktu</th><th>Nama / Alamat</th><th>Wilayah</th><th>Status</th><th>Work Order</th><th>Aksi</th></tr>
-      </thead>
-      <tbody>
-        {% for sched in schedules %}
-        <tr>
-          <td class="font-semibold">{{ sched.scheduled_date|date:"d M Y" }}</td>
-          <td class="text-sm">{{ sched.scheduled_time|time:"H:i"|default:"—" }}</td>
-          <td>
-            <div class="font-semibold">{{ sched.service_period.septic_tank.house.head_of_family }}</div>
-            <div class="text-sm text-muted">{{ sched.service_period.septic_tank.house.address|truncatechars:40 }}</div>
-          </td>
-          <td class="text-sm">RT {{ sched.service_period.septic_tank.house.rt }}/RW {{ sched.service_period.septic_tank.house.rw }}</td>
-          <td>
-            {% if sched.status == 'COMPLETED' %}<span class="badge badge-success">Selesai</span>
-            {% elif sched.status == 'SCHEDULED' %}<span class="badge badge-info">Terjadwal</span>
-            {% elif sched.status == 'RESCHEDULED' %}<span class="badge badge-warning">Dijadwal Ulang</span>
-            {% elif sched.status == 'CANCELLED' %}<span class="badge badge-danger">Dibatalkan</span>
-            {% else %}<span class="badge badge-neutral">Menunggu</span>{% endif %}
-          </td>
-          <td>
-            {% if sched.work_order %}
-              <a href="{% url 'scheduling:workorder-detail' sched.work_order.pk %}" class="text-sm font-semibold" style="color:var(--teal-600);">{{ sched.work_order.wo_number }}</a>
-            {% else %}
-              <a href="{% url 'scheduling:workorder-create' sched.pk %}" class="btn btn-outline btn-xs">+ Assign</a>
-            {% endif %}
-          </td>
-          <td><a href="{% url 'scheduling:schedule-detail' sched.pk %}" class="btn btn-outline btn-xs">Detail</a></td>
-        </tr>
-        {% empty %}
-        <tr><td colspan="7"><div class="empty-state"><h3>Belum ada jadwal</h3><p>Buat jadwal dari periode yang sudah jatuh tempo.</p></div></td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
+{% if request.user.role == 'ADMIN' %}
+<div class="grid-2" style="align-items: start; gap: 25px;">
+  <!-- Left Side: Schedule List -->
+  <div>
+{% endif %}
+
+    <div class="card">
+      <div class="card-header"><span class="card-title">Jadwal Aktif</span></div>
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Tanggal</th>
+              <th>Waktu</th>
+              <th>Nama / Alamat</th>
+              <th>Wilayah</th>
+              <th>Status</th>
+              <th>Work Order</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for sched in schedules %}
+            <tr>
+              <td class="font-semibold">{{ sched.scheduled_date|date:"d M Y" }}</td>
+              <td class="text-sm">{{ sched.scheduled_time|time:"H:i"|default:"—" }}</td>
+              <td>
+                <div class="font-semibold">{{ sched.service_period.septic_tank.house.head_of_family }}</div>
+                <div class="text-xs text-muted">{{ sched.service_period.septic_tank.house.address|truncatechars:45 }}</div>
+              </td>
+              <td class="text-sm">RT {{ sched.service_period.septic_tank.house.rt }}/RW {{ sched.service_period.septic_tank.house.rw }}</td>
+              <td>
+                {% if sched.status == 'COMPLETED' %}<span class="badge badge-success">Selesai</span>
+                {% elif sched.status == 'SCHEDULED' %}<span class="badge badge-info">Terjadwal</span>
+                {% elif sched.status == 'RESCHEDULED' %}<span class="badge badge-warning">Dijadwal Ulang</span>
+                {% elif sched.status == 'CANCELLED' %}<span class="badge badge-danger">Dibatalkan</span>
+                {% else %}<span class="badge badge-neutral">Menunggu</span>{% endif %}
+              </td>
+              <td>
+                {% if sched.work_order %}
+                  <a href="{% url 'scheduling:workorder-detail' sched.work_order.pk %}" class="text-sm font-semibold text-teal-600">{{ sched.work_order.wo_number }}</a>
+                {% else %}
+                  {% if request.user.role == 'ADMIN' %}
+                    <a href="{% url 'scheduling:workorder-create' sched.pk %}" class="btn btn-outline btn-xs">+ Assign</a>
+                  {% else %}
+                    <span class="text-xs text-muted">Belum Ditugaskan</span>
+                  {% endif %}
+                {% endif %}
+              </td>
+              <td><a href="{% url 'scheduling:schedule-detail' sched.pk %}" class="btn btn-outline btn-xs">Detail</a></td>
+            </tr>
+            {% empty %}
+            <tr>
+              <td colspan="7">
+                <div class="empty-state">
+                  <h3>Belum ada jadwal</h3>
+                  <p class="text-muted">Tidak ada jadwal penyedotan yang diatur dalam 7 hari ke depan.</p>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Paginasi -->
+    {% if is_paginated %}
+    <div class="pagination mt-4 flex justify-between items-center" style="display: flex; justify-content: space-between; align-items: center; margin-top: 15px;">
+      {% if page_obj.has_previous %}
+        <a href="?page={{ page_obj.previous_page_number }}" class="btn btn-outline btn-sm">← Sebelumnya</a>
+      {% else %}
+        <span class="btn btn-outline btn-sm disabled" style="opacity: 0.5; cursor: not-allowed;">← Sebelumnya</span>
+      {% endif %}
+      
+      <span class="text-sm text-muted font-medium">Halaman {{ page_obj.number }} dari {{ page_obj.paginator.num_pages }}</span>
+      
+      {% if page_obj.has_next %}
+        <a href="?page={{ page_obj.next_page_number }}" class="btn btn-outline btn-sm">Selanjutnya →</a>
+      {% else %}
+        <span class="btn btn-outline btn-sm disabled" style="opacity: 0.5; cursor: not-allowed;">Selanjutnya →</span>
+      {% endif %}
+    </div>
+    {% endif %}
+
+{% if request.user.role == 'ADMIN' %}
+  </div>
+
+  <!-- Right Side: Create Service Period Form -->
+  <div class="card" style="border: 1px solid var(--slate-200);">
+    <div class="card-header"><span class="card-title"><i class="bi bi-plus-circle-fill text-primary"></i> Buat Periode Layanan Baru</span></div>
+    <div class="card-body">
+      <div class="alert alert-info py-2 px-3 mb-3" style="font-size: 13px; background-color: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; border-radius: 6px;">
+        💡 Sistem otomatis membuat <strong>36 tagihan bulanan</strong> setelah periode layanan baru ini disimpan.
+      </div>
+      <form method="post" action="{% url 'billing:period-create' %}">
+        {% csrf_token %}
+        <div class="form-group mb-3">
+          <label class="form-label font-semibold" style="font-size: 13px;">Septic Tank (Rumah Pemilik) *</label>
+          <select name="septic_tank" id="septic_tank" class="form-select form-select-sm" required style="font-size: 13px; height: 35px;">
+            <option value="">— Pilih Rumah —</option>
+            {% for tank in tanks %}
+            <option value="{{ tank.pk }}">{{ tank.house.head_of_family }} — {{ tank.house.address|truncatechars:35 }} (RT {{ tank.house.rt }}/RW {{ tank.house.rw }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group mb-3">
+          <label class="form-label font-semibold" style="font-size: 13px;">Paket Layanan *</label>
+          <select name="service_plan" id="service_plan" class="form-select form-select-sm" required style="font-size: 13px; height: 35px;">
+            <option value="">— Pilih Paket —</option>
+            {% for plan in plans %}
+            <option value="{{ plan.pk }}">{{ plan.plan_name }} — Rp{{ plan.total_amount|floatformat:0 }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group mb-3">
+          <label class="form-label font-semibold" style="font-size: 13px;">Tanggal Mulai Periode *</label>
+          <input type="date" name="start_date" class="form-control form-control-sm" value="{{ today|date:'Y-m-d' }}" required style="font-size: 13px; height: 35px;" />
+        </div>
+        <hr class="divider my-3"/>
+        <button type="submit" class="btn btn-primary btn-sm w-full" style="height: 35px; font-weight: 600;">Buat Periode & Generate Invoice</button>
+      </form>
+    </div>
   </div>
 </div>
+{% endif %}
+
 {% endblock %}

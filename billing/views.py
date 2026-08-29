@@ -1,5 +1,6 @@
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth.decorators import login_required
+from core.permissions import AdminRequiredMixin, admin_required
 from django.contrib import messages
 from django.shortcuts import render, redirect, get_object_or_404
 from django.views.generic import ListView, DetailView, CreateView, UpdateView
@@ -21,7 +22,7 @@ class ServicePlanListView(LoginRequiredMixin, ListView):
     context_object_name = 'plans'
 
 
-class ServicePlanCreateView(LoginRequiredMixin, CreateView):
+class ServicePlanCreateView(AdminRequiredMixin, CreateView):
     model = ServicePlan
     template_name = 'billing/plan_form.html'
     fields = ['plan_code', 'plan_name', 'total_amount', 'service_interval',
@@ -38,7 +39,7 @@ class ServicePlanCreateView(LoginRequiredMixin, CreateView):
         return ctx
 
 
-class ServicePlanUpdateView(LoginRequiredMixin, UpdateView):
+class ServicePlanUpdateView(AdminRequiredMixin, UpdateView):
     model = ServicePlan
     template_name = 'billing/plan_form.html'
     fields = ['plan_code', 'plan_name', 'total_amount', 'service_interval',
@@ -116,7 +117,7 @@ class ServicePeriodDetailView(LoginRequiredMixin, DetailView):
         return ctx
 
 
-@login_required
+@admin_required
 def service_period_create(request):
     """Create ServicePeriod + auto-generate 36 invoices."""
     if request.method == 'POST':
@@ -230,7 +231,7 @@ class PaymentListView(LoginRequiredMixin, ListView):
         ).order_by('-paid_at')
 
 
-@login_required
+@admin_required
 def payment_create(request, invoice_pk):
     """Catat pembayaran untuk satu invoice."""
     invoice = get_object_or_404(
@@ -273,3 +274,191 @@ def payment_create(request, invoice_pk):
         'invoice': invoice,
         'title': f"Catat Pembayaran — {invoice.invoice_number}",
     })
+
+
+from core.permissions import customer_required, admin_required
+from core.models import House
+from django.db import transaction
+
+@customer_required
+def user_payment_create(request):
+    """Pengajuan pembayaran mandiri oleh Warga."""
+    from decimal import Decimal
+    user_houses = House.objects.filter(user=request.user, verification_status='VERIFIED')
+    active_plans = ServicePlan.objects.filter(status='ACTIVE')
+    
+    if request.method == 'POST':
+        house_id = request.POST.get('house_id')
+        plan_id = request.POST.get('plan_id')
+        payment_method = request.POST.get('payment_method')
+        reference_number = request.POST.get('reference_number', '')
+        notes = request.POST.get('notes', '')
+        proof_image = request.FILES.get('proof_image')
+        amount_str = request.POST.get('amount')
+        
+        # Validations
+        if not house_id or not plan_id or not proof_image or not amount_str:
+            messages.error(request, 'Semua field wajib diisi dan bukti pembayaran wajib diunggah.')
+            return redirect('billing:user-payment-create')
+            
+        # File validations
+        # Max size 5MB
+        if proof_image.size > 5 * 1024 * 1024:
+            messages.error(request, 'Ukuran file bukti pembayaran tidak boleh melebihi 5MB.')
+            return redirect('billing:user-payment-create')
+            
+        # File type whitelist
+        ext = proof_image.name.split('.')[-1].lower()
+        if ext not in ['jpg', 'jpeg', 'png']:
+            messages.error(request, 'Format file harus berupa gambar (JPG, JPEG, PNG).')
+            return redirect('billing:user-payment-create')
+            
+        house = get_object_or_404(House, pk=house_id, user=request.user, verification_status='VERIFIED')
+        plan = get_object_or_404(ServicePlan, pk=plan_id, status='ACTIVE')
+        amount = Decimal(amount_str)
+        
+        with transaction.atomic():
+            # Get or create septic tank
+            st, _ = SepticTank.objects.get_or_create(
+                house=house,
+                defaults={
+                    'capacity_m3': Decimal('3.00'),
+                    'tank_type': 'CONVENTIONAL',
+                    'condition': 'GOOD',
+                }
+            )
+            
+            # Get or create ServicePeriod
+            period = ServicePeriod.objects.filter(septic_tank=st, service_plan=plan, status='ACTIVE').first()
+            if not period:
+                start_date = timezone.now().date().replace(day=1)
+                end_date = start_date + relativedelta(months=plan.payment_period) - relativedelta(days=1)
+                service_due = end_date + relativedelta(months=1)
+                
+                period = ServicePeriod.objects.create(
+                    septic_tank=st,
+                    service_plan=plan,
+                    start_date=start_date,
+                    end_date=end_date,
+                    service_due_date=service_due,
+                    total_amount=plan.total_amount,
+                    paid_amount=Decimal('0'),
+                    remaining_amount=plan.total_amount,
+                    payment_status='UNPAID',
+                    service_status='UPCOMING',
+                )
+                generate_invoices(period)
+                
+            # Find first unpaid invoice
+            invoice = Invoice.objects.filter(service_period=period, status='UNPAID').order_by('period_start').first()
+            if not invoice:
+                messages.error(request, 'Semua tagihan untuk periode layanan ini sudah lunas.')
+                return redirect('billing:user-payment-create')
+                
+            # Create Payment record in PENDING state
+            payment = Payment.objects.create(
+                invoice=invoice,
+                amount=amount,
+                payment_method=payment_method,
+                reference_number=reference_number,
+                proof_image=proof_image,
+                user=request.user,
+                service_plan=plan,
+                status='PENDING',
+                notes=notes
+            )
+            
+            # Log Audit
+            from core.models import log_audit
+            log_audit(
+                user=request.user,
+                action='CREATE_PAYMENT',
+                object_type='Payment',
+                object_id=str(payment.pk),
+                details=f"Pengajuan pembayaran Rp{amount:,.0f} oleh {request.user.username} untuk rumah {house.head_of_family}",
+                request=request
+            )
+            
+        messages.success(request, 'Pengajuan pembayaran Anda berhasil dikirim dan sedang menunggu verifikasi admin.')
+        return redirect('dashboard:index')
+        
+    return render(request, 'billing/user_payment_form.html', {
+        'houses': user_houses,
+        'plans': active_plans,
+        'title': 'Formulir Pembayaran Mandiri Warga'
+    })
+
+
+@admin_required
+def payment_verify(request, pk):
+    """Verifikasi pembayaran mandiri warga oleh Admin."""
+    payment = get_object_or_404(Payment, pk=pk)
+    
+    if payment.status != 'PENDING':
+        messages.warning(request, f"Pembayaran ini tidak sedang menunggu verifikasi.")
+        return redirect('billing:payment-list')
+        
+    with transaction.atomic():
+        payment.status = 'VERIFIED'
+        payment.verified_by = request.user.username
+        payment.save(update_fields=['status', 'verified_by', 'updated_at'])
+        
+        # Process the payment into the Invoice & ServicePeriod
+        invoice = payment.invoice
+        invoice.status = 'PAID'
+        invoice.save(update_fields=['status', 'updated_at'])
+        
+        period = invoice.service_period
+        period.paid_amount += payment.amount
+        period.save() # Triggers the save override which calculates remaining_amount
+        period.update_payment_status()
+        
+        # Log Audit
+        from core.models import log_audit
+        log_audit(
+            user=request.user,
+            action='VERIFY_PAYMENT',
+            object_type='Payment',
+            object_id=str(payment.pk),
+            details=f"Pembayaran warga {payment.user.username} sebesar Rp{payment.amount:,.0f} disetujui.",
+            request=request
+        )
+        
+    messages.success(request, f"Pembayaran berhasil diverifikasi.")
+    return redirect('billing:payment-list')
+
+
+@admin_required
+def payment_reject(request, pk):
+    """Menolak pembayaran mandiri warga oleh Admin."""
+    payment = get_object_or_404(Payment, pk=pk)
+    
+    if payment.status != 'PENDING':
+        messages.warning(request, f"Pembayaran ini tidak sedang menunggu verifikasi.")
+        return redirect('billing:payment-list')
+        
+    if request.method == 'POST':
+        reason = request.POST.get('rejection_reason', '').strip()
+        if not reason:
+            messages.error(request, 'Anda wajib menyertakan alasan penolakan.')
+            return redirect('billing:payment-list')
+            
+        with transaction.atomic():
+            payment.status = 'REJECTED'
+            payment.rejection_reason = reason
+            payment.verified_by = request.user.username
+            payment.save(update_fields=['status', 'rejection_reason', 'verified_by', 'updated_at'])
+            
+            # Log Audit
+            from core.models import log_audit
+            log_audit(
+                user=request.user,
+                action='REJECT_PAYMENT',
+                object_type='Payment',
+                object_id=str(payment.pk),
+                details=f"Pembayaran warga {payment.user.username} sebesar Rp{payment.amount:,.0f} ditolak. Alasan: {reason}",
+                request=request
+            )
+            
+        messages.success(request, f"Pembayaran ditolak.")
+    return redirect('billing:payment-list')

@@ -12,9 +12,15 @@
     <div class="card-body">
       <form method="post">
         {% csrf_token %}
-        <div class="form-group">
-          <label class="form-label">Nama Lengkap *</label>{{ form.name }}
-          {% if form.name.errors %}<div class="invalid-feedback">{{ form.name.errors|first }}</div>{% endif %}
+         <div class="form-grid form-grid-2">
+          <div class="form-group">
+            <label class="form-label">Kode Petugas *</label>{{ form.employee_code }}
+            {% if form.employee_code.errors %}<div class="invalid-feedback">{{ form.employee_code.errors|first }}</div>{% endif %}
+          </div>
+          <div class="form-group">
+            <label class="form-label">Nama Lengkap *</label>{{ form.name }}
+            {% if form.name.errors %}<div class="invalid-feedback">{{ form.name.errors|first }}</div>{% endif %}
+          </div>
         </div>
         <div class="form-group">
           <label class="form-label">No. Telepon *</label>{{ form.phone }}
@@ -28,6 +34,30 @@
             <label class="form-label">Status</label>{{ form.status }}
           </div>
         </div>
+
+        {% if form.username %}
+        <hr class="divider"/>
+        <h4 style="margin-bottom:15px; color:var(--slate-700);">Kredensial Akun Login</h4>
+        <div class="form-grid form-grid-2">
+          <div class="form-group">
+            <label class="form-label">Username *</label>{{ form.username }}
+            {% if form.username.errors %}<div class="invalid-feedback">{{ form.username.errors|first }}</div>{% endif %}
+          </div>
+          <div class="form-group">
+            <label class="form-label">Password *</label>{{ form.password }}
+            {% if form.password.errors %}<div class="invalid-feedback">{{ form.password.errors|first }}</div>{% endif %}
+          </div>
+        </div>
+        {% endif %}
+
+        {% if form.new_password %}
+        <hr class="divider"/>
+        <h4 style="margin-bottom:10px; color:var(--slate-700);">Ganti Password</h4>
+        <div class="form-group">
+          <label class="form-label">Password Baru (Opsional)</label>{{ form.new_password }}
+          {% if form.new_password.errors %}<div class="invalid-feedback">{{ form.new_password.errors|first }}</div>{% endif %}
+        </div>
+        {% endif %}
         <hr class="divider"/>
         <div class="flex gap-2">
           <button type="submit" class="btn btn-primary">Simpan</button>

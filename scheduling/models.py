@@ -3,6 +3,7 @@ from django.db import models
 from django.utils import timezone
 from billing.models import ServicePeriod
 from employees.models import Employee
+from core.models import User
 
 
 class ServiceSchedule(models.Model):
@@ -45,8 +46,10 @@ class WorkOrder(models.Model):
     """Perintah kerja penyedotan yang diberikan kepada petugas."""
     STATUS_CHOICES = [
         ('ASSIGNED', 'Ditugaskan'),
-        ('IN_PROGRESS', 'Dalam Proses'),
-        ('COMPLETED', 'Selesai'),
+        ('IN_PROGRESS', 'Sedang Dikerjakan'),
+        ('SUBMITTED', 'Menunggu Verifikasi'),
+        ('VERIFIED', 'Selesai Diverifikasi'),
+        ('REJECTED', 'Ditolak'),
         ('CANCELLED', 'Dibatalkan'),
     ]
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -72,6 +75,10 @@ class WorkOrder(models.Model):
         verbose_name='Volume Tinja (m³)'
     )
     notes = models.TextField(blank=True, verbose_name='Catatan')
+    submitted_at = models.DateTimeField(null=True, blank=True, verbose_name='Waktu Pengajuan')
+    verified_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='verified_workorders')
+    verified_at = models.DateTimeField(null=True, blank=True, verbose_name='Waktu Verifikasi')
+    rejection_reason = models.TextField(blank=True, verbose_name='Alasan Penolakan')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -94,6 +101,10 @@ class ServiceEvidence(models.Model):
     photo_before = models.ImageField(
         upload_to='evidence/before/', null=True, blank=True,
         verbose_name='Foto Sebelum'
+    )
+    photo_during = models.ImageField(
+        upload_to='evidence/during/', null=True, blank=True,
+        verbose_name='Foto Saat Pengerjaan'
     )
     photo_after = models.ImageField(
         upload_to='evidence/after/', null=True, blank=True,

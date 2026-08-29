@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+
+{% block title %}Audit Log{% endblock %}
+{% block nav_audit_log %}active{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-header-info">
+    <h1>Catatan Riwayat Audit (Audit Log)</h1>
+    <p class="page-subtitle">Jejak aktivitas keamanan dan operasional sistem</p>
+  </div>
+</div>
+
+<!-- Filters -->
+<div class="card mb-4" style="padding: 15px;">
+  <form method="get" class="form-grid form-grid-4" style="gap:15px; align-items: end;">
+    <div class="form-group mb-0">
+      <label class="form-label">Username</label>
+      <input type="text" name="username" class="form-control" placeholder="Cari username..." value="{{ username_filter }}" />
+    </div>
+    
+    <div class="form-group mb-0">
+      <label class="form-label">Aksi</label>
+      <select name="action" class="form-select">
+        <option value="">-- Semua Aksi --</option>
+        {% for act in action_choices %}
+          <option value="{{ act }}" {% if action_filter == act %}selected{% endif %}>{{ act }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="form-group mb-0">
+      <label class="form-label">Dari Tanggal</label>
+      <input type="date" name="start_date" class="form-control" value="{{ start_date_filter }}" />
+    </div>
+
+    <div class="form-group mb-0">
+      <label class="form-label">Sampai Tanggal</label>
+      <input type="date" name="end_date" class="form-control" value="{{ end_date_filter }}" />
+    </div>
+
+    <div class="form-group mb-0" style="grid-column: 1/-1; display: flex; justify-content: flex-end; gap: 10px; margin-top: 10px;">
+      <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+      <a href="{% url 'core:audit-log' %}" class="btn btn-outline btn-sm">Reset</a>
+    </div>
+  </form>
+</div>
+
+<!-- Audit Log Table -->
+<div class="card">
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th>Waktu</th>
+          <th>Pengguna</th>
+          <th>Aksi</th>
+          <th>Objek</th>
+          <th>Detail Deskripsi</th>
+          <th>IP Address</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in audit_logs %}
+        <tr>
+          <td class="text-sm text-muted" style="white-space: nowrap;">{{ log.created_at|date:"d M Y H:i:s" }}</td>
+          <td>
+            <span class="font-semibold">{{ log.user.username|default:"System" }}</span>
+            <div class="text-xs text-muted">{{ log.user.get_role_display|default:"" }}</div>
+          </td>
+          <td>
+            {% if log.action == 'START_WORK' or log.action == 'SUBMIT_WORK' %}
+              <span class="badge badge-info">{{ log.action }}</span>
+            {% elif log.action == 'VERIFY_WORK' or log.action == 'ENABLE_EMPLOYEE' %}
+              <span class="badge badge-success">{{ log.action }}</span>
+            {% elif log.action == 'REJECT_WORK' or log.action == 'DISABLE_EMPLOYEE' %}
+              <span class="badge badge-danger">{{ log.action }}</span>
+            {% else %}
+              <span class="badge badge-neutral">{{ log.action }}</span>
+            {% endif %}
+          </td>
+          <td class="text-sm">
+            <span class="font-semibold">{{ log.object_type }}</span>
+            <div class="text-xs text-muted">{{ log.object_id }}</div>
+          </td>
+          <td class="text-sm" style="max-width: 300px; word-wrap: break-word;">{{ log.details }}</td>
+          <td class="text-sm text-muted">{{ log.ip_address|default:"-" }}</td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="6">
+            <div class="empty-state">
+              <h3>Tidak Ada Catatan Riwayat</h3>
+              <p class="text-muted">Tidak ditemukan log audit yang cocok dengan kriteria filter.</p>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Pagination -->
+{% if is_paginated %}
+<div class="pagination mt-4 flex justify-between items-center">
+  <div class="text-sm text-muted">
+    Halaman {{ page_obj.number }} dari {{ paginator.num_pages }}
+  </div>
+  <div class="flex gap-2">
+    {% if page_obj.has_previous %}
+      <a href="?page={{ page_obj.previous_page_number }}{% if username_filter %}&username={{ username_filter }}{% endif %}{% if action_filter %}&action={{ action_filter }}{% endif %}{% if start_date_filter %}&start_date={{ start_date_filter }}{% endif %}{% if end_date_filter %}&end_date={{ end_date_filter }}{% endif %}" class="btn btn-outline btn-sm">Sebelumnya</a>
+    {% endif %}
+    {% if page_obj.has_next %}
+      <a href="?page={{ page_obj.next_page_number }}{% if username_filter %}&username={{ username_filter }}{% endif %}{% if action_filter %}&action={{ action_filter }}{% endif %}{% if start_date_filter %}&start_date={{ start_date_filter }}{% endif %}{% if end_date_filter %}&end_date={{ end_date_filter }}{% endif %}" class="btn btn-outline btn-sm">Selanjutnya</a>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
+{% endblock %}

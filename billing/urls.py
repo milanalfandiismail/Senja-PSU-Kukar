@@ -21,4 +21,7 @@ urlpatterns = [
     # Payment
     path('pembayaran/', views.PaymentListView.as_view(), name='payment-list'),
     path('invoice/<uuid:invoice_pk>/bayar/', views.payment_create, name='payment-create'),
+    path('pembayaran/mandiri/', views.user_payment_create, name='user-payment-create'),
+    path('pembayaran/<uuid:pk>/verifikasi/', views.payment_verify, name='payment-verify'),
+    path('pembayaran/<uuid:pk>/tolak/', views.payment_reject, name='payment-reject'),
 ]

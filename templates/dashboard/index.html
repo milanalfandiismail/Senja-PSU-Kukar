@@ -89,51 +89,6 @@
 <!-- Main Content Grid -->
 <div class="grid-2" style="align-items: start;">
 
-  <!-- Rumah Mendekati Jadwal Penyedotan -->
-  <div class="card">
-    <div class="card-header">
-      <span class="card-title">⚠️ Segera Dijadwalkan Penyedotan</span>
-      <a href="{% url 'billing:period-list' %}?service_status=DUE_SOON" class="btn btn-outline btn-sm">Lihat Semua</a>
-    </div>
-    {% if due_soon %}
-    <div class="table-wrapper">
-      <table>
-        <thead>
-          <tr>
-            <th>Nama</th>
-            <th>Alamat</th>
-            <th>Jadwal Sedot</th>
-            <th>Status</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for period in due_soon %}
-          <tr>
-            <td class="font-semibold">{{ period.septic_tank.house.head_of_family }}</td>
-            <td class="text-sm text-muted">{{ period.septic_tank.house.address|truncatechars:30 }}</td>
-            <td>{{ period.service_due_date|date:"M Y" }}</td>
-            <td>
-              {% if period.service_status == 'DUE' %}
-                <span class="badge badge-danger">Jatuh Tempo</span>
-              {% elif period.service_status == 'DUE_SOON' %}
-                <span class="badge badge-warning">Segera</span>
-              {% elif period.service_status == 'OVERDUE' %}
-                <span class="badge badge-danger">Terlambat</span>
-              {% endif %}
-            </td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-    {% else %}
-    <div class="empty-state">
-      <h3>Tidak Ada Jadwal Mendesak</h3>
-      <p>Semua periode layanan masih dalam batas waktu normal.</p>
-    </div>
-    {% endif %}
-  </div>
-
   <!-- Tagihan Terlambat -->
   <div class="card">
     <div class="card-header">

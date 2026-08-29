@@ -32,7 +32,21 @@
             {% elif wo.status == 'ASSIGNED' %}<span class="badge badge-info">Ditugaskan</span>
             {% else %}<span class="badge badge-neutral">{{ wo.get_status_display }}</span>{% endif %}
           </td>
-          <td><a href="{% url 'scheduling:workorder-detail' wo.pk %}" class="btn btn-outline btn-xs">Detail</a></td>
+          <td>
+            <div class="flex gap-1" style="display: flex; gap: 5px;">
+              <a href="{% url 'scheduling:workorder-detail' wo.pk %}" class="btn btn-outline btn-xs">Detail</a>
+              {% if request.user.role == 'EMPLOYEE' %}
+                {% if wo.status == 'ASSIGNED' %}
+                  <form method="post" action="{% url 'scheduling:workorder-start' wo.pk %}" style="display:inline;">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-primary btn-xs">Mulai</button>
+                  </form>
+                {% elif wo.status == 'IN_PROGRESS' or wo.status == 'REJECTED' %}
+                  <a href="{% url 'scheduling:workorder-detail' wo.pk %}" class="btn btn-warning btn-xs">Input Laporan</a>
+                {% endif %}
+              {% endif %}
+            </div>
+          </td>
         </tr>
         {% empty %}
         <tr><td colspan="7"><div class="empty-state"><h3>Belum ada work order</h3></div></td></tr>
