@@ -15,6 +15,7 @@ urlpatterns = [
     path('', include('billing.urls')),
     path('', include('scheduling.urls')),
     path('', include('employees.urls')),
+    path('reports/', include('reports.urls')),
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
 
 # Admin site customization

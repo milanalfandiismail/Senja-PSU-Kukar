@@ -8,6 +8,13 @@
     <h1>Riwayat Pembayaran</h1>
     <p class="page-subtitle">Semua transaksi pembayaran mandiri warga dan catatan admin</p>
   </div>
+  {% if request.user.role == 'ADMIN' %}
+  <div class="page-header-actions">
+    <a href="{% url 'reports:export-payments' %}" class="btn btn-outline btn-sm" title="Unduh CSV Pembayaran">
+      <i class="bi bi-file-earmark-arrow-down-fill text-teal"></i> Export CSV
+    </a>
+  </div>
+  {% endif %}
 </div>
 
 <div class="card">

@@ -1,0 +1,403 @@
+{% extends "base.html" %}
+{% block title %}Pusat Laporan & Export Data{% endblock %}
+{% block nav_reports %}active{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-header-info">
+    <div style="display: flex; align-items: center; gap: 10px;">
+      <div style="width: 40px; height: 40px; border-radius: 8px; background: linear-gradient(135deg, var(--teal-500), var(--emerald-500)); display: flex; align-items: center; justify-content: center; color: white; font-size: 1.3rem;">
+        <i class="bi bi-file-earmark-spreadsheet-fill"></i>
+      </div>
+      <div>
+        <h1 style="margin: 0; font-size: 1.5rem;">Pusat Laporan & Penarikan Data (Export)</h1>
+        <p class="page-subtitle" style="margin: 0;">Unduh dan rekap data operasional, pelayanan, dan keuangan dalam format spreadsheet (CSV/Excel)</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Info Alert -->
+<div class="alert alert-info mb-4" style="border-left: 4px solid var(--teal-500); background: #f0fdfa; color: #0f766e;">
+  <div style="display: flex; gap: 12px; align-items: flex-start;">
+    <i class="bi bi-info-circle-fill" style="font-size: 1.2rem; margin-top: 2px;"></i>
+    <div class="text-sm">
+      <strong>Format Kompatibilitas Excel:</strong> Seluruh berkas yang diunduh diformat khusus menggunakan encoding <code>UTF-8 with BOM</code> dan pemisah standar sehingga dapat langsung dibuka dengan rapi di <strong>Microsoft Excel</strong>, <strong>Google Sheets</strong>, maupun <strong>LibreOffice Calc</strong> tanpa masalah karakter rusak.
+    </div>
+  </div>
+</div>
+
+<!-- Quick Stats Cards -->
+<div class="stats-grid mb-4" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px;">
+  <div class="stat-card">
+    <div class="stat-card-label">Total Rumah Terdaftar</div>
+    <div class="stat-card-value text-teal">{{ stats.total_houses }}</div>
+    <div class="text-xs text-muted">Data kepemilikan & septic tank</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-card-label">Total Work Order</div>
+    <div class="stat-card-value text-primary">{{ stats.total_workorders }}</div>
+    <div class="text-xs text-muted">{{ stats.completed_workorders }} telah diverifikasi selesai</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-card-label">Jadwal Penyedotan</div>
+    <div class="stat-card-value text-sky">{{ stats.total_schedules }}</div>
+    <div class="text-xs text-muted">Agenda jadwal terdata</div>
+  </div>
+  {% if request.user.role == 'ADMIN' %}
+  <div class="stat-card">
+    <div class="stat-card-label">Tagihan Belum Lunas</div>
+    <div class="stat-card-value text-danger">{{ stats.unpaid_invoices }}</div>
+    <div class="text-xs text-muted">Dari total {{ stats.total_invoices }} invoice</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-card-label">Pembayaran Terverifikasi</div>
+    <div class="stat-card-value text-emerald">{{ stats.total_payments }}</div>
+    <div class="text-xs text-muted">Transaksi kas retribusi masuk</div>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Export Forms Grid -->
+<h2 style="font-size: 1.15rem; font-weight: 700; margin-bottom: 1rem; color: var(--slate-800); display: flex; align-items: center; gap: 8px;">
+  <i class="bi bi-download text-teal"></i> Pilih Kategori Modul untuk Penarikan Data
+</h2>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 20px;">
+
+  <!-- 1. Export Data Rumah -->
+  <div class="card" style="display: flex; flex-direction: column; justify-content: space-between;">
+    <div>
+      <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 12px; border-bottom: 1px solid var(--slate-200); padding-bottom: 10px;">
+        <div style="width: 32px; height: 32px; border-radius: 6px; background: var(--teal-100); color: var(--teal-700); display: flex; align-items: center; justify-content: center; font-size: 1.1rem;">
+          <i class="bi bi-house-door-fill"></i>
+        </div>
+        <div>
+          <h3 style="margin: 0; font-size: 1rem;">Data Rumah & Warga</h3>
+          <div class="text-xs text-muted">Alamat, NIK, kontak, data septic tank, & status verifikasi</div>
+        </div>
+      </div>
+      <form method="get" action="{% url 'reports:export-houses' %}" id="formExportHouses">
+        <div class="form-group mb-3">
+          <label class="form-label text-xs">Pencarian Alamat / Nama / NIK</label>
+          <input type="text" name="q" class="form-control form-control-sm" placeholder="Semua atau ketik kata kunci...">
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;" class="mb-3">
+          <div class="form-group mb-0">
+            <label class="form-label text-xs">Wilayah (RT/RW)</label>
+            <select name="area" class="form-select form-select-sm">
+              <option value="">Semua Wilayah</option>
+              {% for a in unique_areas %}
+                <option value="{{ a.rt }}/{{ a.rw }}">RT {{ a.rt }}/RW {{ a.rw }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group mb-0">
+            <label class="form-label text-xs">Status Verifikasi</label>
+            <select name="verification_status" class="form-select form-select-sm">
+              <option value="">Semua Status</option>
+              <option value="VERIFIED">Terverifikasi</option>
+              <option value="PENDING">Menunggu</option>
+              <option value="REJECTED">Ditolak</option>
+            </select>
+          </div>
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;" class="mb-3">
+          <div class="form-group mb-0">
+            <label class="form-label text-xs">Terdaftar Dari</label>
+            <input type="date" name="start_date" class="form-control form-control-sm">
+          </div>
+          <div class="form-group mb-0">
+            <label class="form-label text-xs">Sampai Tanggal</label>
+            <input type="date" name="end_date" class="form-control form-control-sm">
+          </div>
+        </div>
+      </form>
+    </div>
+    <div style="margin-top: 15px; border-top: 1px solid var(--slate-100); padding-top: 12px;">
+      <button type="submit" form="formExportHouses" class="btn btn-primary btn-sm" style="width: 100%; justify-content: center;">
+        <i class="bi bi-file-earmark-arrow-down-fill"></i> Unduh CSV Data Rumah
+      </button>
+    </div>
+  </div>
+
+  <!-- 2. Export Work Order -->
+  <div class="card" style="display: flex; flex-direction: column; justify-content: space-between;">
+    <div>
+      <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 12px; border-bottom: 1px solid var(--slate-200); padding-bottom: 10px;">
+        <div style="width: 32px; height: 32px; border-radius: 6px; background: var(--emerald-100); color: var(--emerald-700); display: flex; align-items: center; justify-content: center; font-size: 1.1rem;">
+          <i class="bi bi-clipboard2-check-fill"></i>
+        </div>
+        <div>
+          <h3 style="margin: 0; font-size: 1rem;">Laporan Work Order & Layanan</h3>
+          <div class="text-xs text-muted">Status pengerjaan, volume tinja, durasi kerja, & verifikasi</div>
+        </div>
+      </div>
+      <form method="get" action="{% url 'reports:export-workorders' %}" id="formExportWO">
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;" class="mb-3">
+          <div class="form-group mb-0">
+            <label class="form-label text-xs">Status Pekerjaan</label>
+            <select name="status" class="form-select form-select-sm">
+              <option value="">Semua Status</option>
+              <option value="ASSIGNED">Ditugaskan</option>
+              <option value="IN_PROGRESS">Sedang Dikerjakan</option>
+              <option value="SUBMITTED">Menunggu Verifikasi</option>
+              <option value="VERIFIED">Selesai Diverifikasi</option>
+              <option value="REJECTED">Ditolak</option>
+            </select>
+          </div>
+          <div class="form-group mb-0">
+            <label class="form-label text-xs">Petugas</label>
+            <select name="employee" class="form-select form-select-sm">
+              {% if request.user.role == 'EMPLOYEE' %}
+                <option value="me">Tugas Saya Saja</option>
+                <option value="">Semua Petugas Lapangan</option>
+              {% else %}
+                <option value="">Semua Petugas</option>
+                {% for emp in employees %}
+                  <option value="{{ emp.id }}">{{ emp.name }}</option>
+                {% endfor %}
+              {% endif %}
+            </select>
+          </div>
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;" class="mb-3">
+          <div class="form-group mb-0">
+            <label class="form-label text-xs">Dari Tanggal Jadwal</label>
+            <input type="date" name="start_date" class="form-control form-control-sm">
+          </div>
+          <div class="form-group mb-0">
+            <label class="form-label text-xs">Sampai Tanggal</label>
+            <input type="date" name="end_date" class="form-control form-control-sm">
+          </div>
+        </div>
+      </form>
+    </div>
+    <div style="margin-top: 15px; border-top: 1px solid var(--slate-100); padding-top: 12px;">
+      <button type="submit" form="formExportWO" class="btn btn-primary btn-sm" style="width: 100%; justify-content: center;">
+        <i class="bi bi-file-earmark-arrow-down-fill"></i> Unduh CSV Work Order
+      </button>
+    </div>
+  </div>
+
+  <!-- 3. Export Jadwal Penyedotan -->
+  <div class="card" style="display: flex; flex-direction: column; justify-content: space-between;">
+    <div>
+      <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 12px; border-bottom: 1px solid var(--slate-200); padding-bottom: 10px;">
+        <div style="width: 32px; height: 32px; border-radius: 6px; background: var(--sky-100); color: var(--sky-700); display: flex; align-items: center; justify-content: center; font-size: 1.1rem;">
+          <i class="bi bi-calendar-event-fill"></i>
+        </div>
+        <div>
+          <h3 style="margin: 0; font-size: 1rem;">Jadwal Penyedotan Armada</h3>
+          <div class="text-xs text-muted">Rekap rencana jadwal penyedotan, alamat, & paket</div>
+        </div>
+      </div>
+      <form method="get" action="{% url 'reports:export-schedules' %}" id="formExportSchedules">
+        <div class="form-group mb-3">
+          <label class="form-label text-xs">Status Jadwal</label>
+          <select name="status" class="form-select form-select-sm">
+            <option value="">Semua Status</option>
+            <option value="PENDING">Menunggu</option>
+            <option value="SCHEDULED">Terjadwal</option>
+            <option value="COMPLETED">Selesai</option>
+            <option value="CANCELLED">Dibatalkan</option>
+          </select>
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;" class="mb-3">
+          <div class="form-group mb-0">
+            <label class="form-label text-xs">Dari Tanggal</label>
+            <input type="date" name="start_date" class="form-control form-control-sm">
+          </div>
+          <div class="form-group mb-0">
+            <label class="form-label text-xs">Sampai Tanggal</label>
+            <input type="date" name="end_date" class="form-control form-control-sm">
+          </div>
+        </div>
+      </form>
+    </div>
+    <div style="margin-top: 15px; border-top: 1px solid var(--slate-100); padding-top: 12px;">
+      <button type="submit" form="formExportSchedules" class="btn btn-primary btn-sm" style="width: 100%; justify-content: center;">
+        <i class="bi bi-file-earmark-arrow-down-fill"></i> Unduh CSV Jadwal
+      </button>
+    </div>
+  </div>
+
+  {% if request.user.role == 'ADMIN' %}
+  <!-- 4. Export Tagihan / Invoice -->
+  <div class="card" style="display: flex; flex-direction: column; justify-content: space-between;">
+    <div>
+      <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 12px; border-bottom: 1px solid var(--slate-200); padding-bottom: 10px;">
+        <div style="width: 32px; height: 32px; border-radius: 6px; background: var(--rose-100); color: var(--rose-700); display: flex; align-items: center; justify-content: center; font-size: 1.1rem;">
+          <i class="bi bi-receipt-cutoff"></i>
+        </div>
+        <div>
+          <h3 style="margin: 0; font-size: 1rem;">Tagihan & Invoice Bulanan</h3>
+          <div class="text-xs text-muted">Rekap piutang retribusi, jatuh tempo, & status tagihan</div>
+        </div>
+      </div>
+      <form method="get" action="{% url 'reports:export-invoices' %}" id="formExportInvoices">
+        <div class="form-group mb-3">
+          <label class="form-label text-xs">Pencarian No. Invoice / Nama Warga</label>
+          <input type="text" name="q" class="form-control form-control-sm" placeholder="Ketik kata kunci...">
+        </div>
+        <div class="form-group mb-3">
+          <label class="form-label text-xs">Status Pembayaran Tagihan</label>
+          <select name="status" class="form-select form-select-sm">
+            <option value="">Semua Status</option>
+            <option value="UNPAID">Belum Bayar</option>
+            <option value="PAID">Lunas</option>
+            <option value="OVERDUE">Terlambat (Overdue)</option>
+          </select>
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;" class="mb-3">
+          <div class="form-group mb-0">
+            <label class="form-label text-xs">Jatuh Tempo Dari</label>
+            <input type="date" name="start_date" class="form-control form-control-sm">
+          </div>
+          <div class="form-group mb-0">
+            <label class="form-label text-xs">Sampai Tanggal</label>
+            <input type="date" name="end_date" class="form-control form-control-sm">
+          </div>
+        </div>
+      </form>
+    </div>
+    <div style="margin-top: 15px; border-top: 1px solid var(--slate-100); padding-top: 12px;">
+      <button type="submit" form="formExportInvoices" class="btn btn-primary btn-sm" style="width: 100%; justify-content: center;">
+        <i class="bi bi-file-earmark-arrow-down-fill"></i> Unduh CSV Invoice
+      </button>
+    </div>
+  </div>
+
+  <!-- 5. Export Riwayat Pembayaran -->
+  <div class="card" style="display: flex; flex-direction: column; justify-content: space-between;">
+    <div>
+      <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 12px; border-bottom: 1px solid var(--slate-200); padding-bottom: 10px;">
+        <div style="width: 32px; height: 32px; border-radius: 6px; background: var(--amber-100); color: var(--amber-700); display: flex; align-items: center; justify-content: center; font-size: 1.1rem;">
+          <i class="bi bi-cash-stack"></i>
+        </div>
+        <div>
+          <h3 style="margin: 0; font-size: 1rem;">Riwayat Pembayaran & Penerimaan Kas</h3>
+          <div class="text-xs text-muted">Rekap nominal masuk, metode (QRIS/Transfer/Tunai), & verifikator</div>
+        </div>
+      </div>
+      <form method="get" action="{% url 'reports:export-payments' %}" id="formExportPayments">
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;" class="mb-3">
+          <div class="form-group mb-0">
+            <label class="form-label text-xs">Status Verifikasi</label>
+            <select name="status" class="form-select form-select-sm">
+              <option value="">Semua Status</option>
+              <option value="VERIFIED">Terverifikasi (Diterima)</option>
+              <option value="PENDING">Menunggu Verifikasi</option>
+              <option value="REJECTED">Ditolak</option>
+            </select>
+          </div>
+          <div class="form-group mb-0">
+            <label class="form-label text-xs">Metode Pembayaran</label>
+            <select name="payment_method" class="form-select form-select-sm">
+              <option value="">Semua Metode</option>
+              <option value="CASH">Tunai</option>
+              <option value="TRANSFER">Transfer Bank</option>
+              <option value="QRIS">QRIS</option>
+            </select>
+          </div>
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;" class="mb-3">
+          <div class="form-group mb-0">
+            <label class="form-label text-xs">Waktu Bayar Dari</label>
+            <input type="date" name="start_date" class="form-control form-control-sm">
+          </div>
+          <div class="form-group mb-0">
+            <label class="form-label text-xs">Sampai Tanggal</label>
+            <input type="date" name="end_date" class="form-control form-control-sm">
+          </div>
+        </div>
+      </form>
+    </div>
+    <div style="margin-top: 15px; border-top: 1px solid var(--slate-100); padding-top: 12px;">
+      <button type="submit" form="formExportPayments" class="btn btn-primary btn-sm" style="width: 100%; justify-content: center;">
+        <i class="bi bi-file-earmark-arrow-down-fill"></i> Unduh CSV Pembayaran
+      </button>
+    </div>
+  </div>
+
+  <!-- 6. Export Data Petugas -->
+  <div class="card" style="display: flex; flex-direction: column; justify-content: space-between;">
+    <div>
+      <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 12px; border-bottom: 1px solid var(--slate-200); padding-bottom: 10px;">
+        <div style="width: 32px; height: 32px; border-radius: 6px; background: var(--violet-100); color: var(--violet-700); display: flex; align-items: center; justify-content: center; font-size: 1.1rem;">
+          <i class="bi bi-person-badge-fill"></i>
+        </div>
+        <div>
+          <h3 style="margin: 0; font-size: 1rem;">Data Petugas & Rekap Kinerja</h3>
+          <div class="text-xs text-muted">Daftar petugas, jabatan, total tugas, & rasio penyelesaian WO</div>
+        </div>
+      </div>
+      <form method="get" action="{% url 'reports:export-employees' %}" id="formExportEmployees">
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;" class="mb-3">
+          <div class="form-group mb-0">
+            <label class="form-label text-xs">Status Akun</label>
+            <select name="status" class="form-select form-select-sm">
+              <option value="">Semua Status</option>
+              <option value="ACTIVE">Aktif</option>
+              <option value="INACTIVE">Nonaktif</option>
+            </select>
+          </div>
+          <div class="form-group mb-0">
+            <label class="form-label text-xs">Jabatan</label>
+            <select name="employee_role" class="form-select form-select-sm">
+              <option value="">Semua Jabatan</option>
+              <option value="FIELD">Petugas Lapangan</option>
+              <option value="COORDINATOR">Koordinator</option>
+              <option value="DRIVER">Driver</option>
+            </select>
+          </div>
+        </div>
+      </form>
+    </div>
+    <div style="margin-top: 15px; border-top: 1px solid var(--slate-100); padding-top: 12px;">
+      <button type="submit" form="formExportEmployees" class="btn btn-primary btn-sm" style="width: 100%; justify-content: center;">
+        <i class="bi bi-file-earmark-arrow-down-fill"></i> Unduh CSV Petugas
+      </button>
+    </div>
+  </div>
+
+  <!-- 7. Export Audit Log -->
+  <div class="card" style="display: flex; flex-direction: column; justify-content: space-between;">
+    <div>
+      <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 12px; border-bottom: 1px solid var(--slate-200); padding-bottom: 10px;">
+        <div style="width: 32px; height: 32px; border-radius: 6px; background: var(--navy-700); color: white; display: flex; align-items: center; justify-content: center; font-size: 1.1rem;">
+          <i class="bi bi-journal-text"></i>
+        </div>
+        <div>
+          <h3 style="margin: 0; font-size: 1rem;">Log Audit & Rekam Aktivitas</h3>
+          <div class="text-xs text-muted">Jejak audit keamanan, perubahan data, verifikasi, & IP address</div>
+        </div>
+      </div>
+      <form method="get" action="{% url 'reports:export-audit-logs' %}" id="formExportAudit">
+        <div class="form-group mb-3">
+          <label class="form-label text-xs">Filter Username Pengguna</label>
+          <input type="text" name="username" class="form-control form-control-sm" placeholder="Ketik username...">
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;" class="mb-3">
+          <div class="form-group mb-0">
+            <label class="form-label text-xs">Dari Tanggal</label>
+            <input type="date" name="start_date" class="form-control form-control-sm">
+          </div>
+          <div class="form-group mb-0">
+            <label class="form-label text-xs">Sampai Tanggal</label>
+            <input type="date" name="end_date" class="form-control form-control-sm">
+          </div>
+        </div>
+      </form>
+    </div>
+    <div style="margin-top: 15px; border-top: 1px solid var(--slate-100); padding-top: 12px;">
+      <button type="submit" form="formExportAudit" class="btn btn-primary btn-sm" style="width: 100%; justify-content: center;">
+        <i class="bi bi-file-earmark-arrow-down-fill"></i> Unduh CSV Audit Log
+      </button>
+    </div>
+  </div>
+  {% endif %}
+
+</div>
+
+{% endblock %}

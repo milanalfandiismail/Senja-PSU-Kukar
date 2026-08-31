@@ -8,8 +8,13 @@
     <h1>Data Rumah</h1>
     <p class="page-subtitle">Daftar rumah yang terdaftar dalam sistem</p>
   </div>
-  <div class="page-header-actions">
-    <a href="{% url 'core:house-create' %}" class="btn btn-primary">
+  <div class="page-header-actions" style="display: flex; gap: 8px;">
+    {% if request.user.role == 'ADMIN' or request.user.role == 'EMPLOYEE' or request.user.role == 'COORDINATOR' %}
+    <a href="{% url 'reports:export-houses' %}?q={{ q }}&area={{ area_filter }}" class="btn btn-outline btn-sm" title="Unduh CSV data rumah">
+      <i class="bi bi-file-earmark-arrow-down-fill text-teal"></i> Export CSV
+    </a>
+    {% endif %}
+    <a href="{% url 'core:house-create' %}" class="btn btn-primary btn-sm">
       <i class="bi bi-plus-lg"></i> Tambah Rumah
     </a>
   </div>

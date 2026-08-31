@@ -8,8 +8,13 @@
     <h1>Data Petugas</h1>
     <p class="page-subtitle">Daftar petugas lapangan dan koordinator</p>
   </div>
-  <div class="page-header-actions">
-    <a href="{% url 'employees:employee-create' %}" class="btn btn-primary">+ Tambah Petugas</a>
+  <div class="page-header-actions" style="display: flex; gap: 8px;">
+    {% if request.user.role == 'ADMIN' %}
+    <a href="{% url 'reports:export-employees' %}" class="btn btn-outline btn-sm" title="Unduh CSV Petugas">
+      <i class="bi bi-file-earmark-arrow-down-fill text-teal"></i> Export CSV
+    </a>
+    {% endif %}
+    <a href="{% url 'employees:employee-create' %}" class="btn btn-primary btn-sm">+ Tambah Petugas</a>
   </div>
 </div>
 <div class="card">

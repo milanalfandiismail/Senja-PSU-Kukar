@@ -8,6 +8,13 @@
     <h1>Work Order</h1>
     <p class="page-subtitle">Daftar perintah kerja penyedotan yang sudah dibuat</p>
   </div>
+  <div class="page-header-actions">
+    {% if request.user.role == 'ADMIN' or request.user.role == 'EMPLOYEE' or request.user.role == 'COORDINATOR' %}
+    <a href="{% url 'reports:export-workorders' %}" class="btn btn-outline btn-sm" title="Unduh CSV Work Order">
+      <i class="bi bi-file-earmark-arrow-down-fill text-teal"></i> Export CSV
+    </a>
+    {% endif %}
+  </div>
 </div>
 <div class="card">
   <div class="table-wrapper">

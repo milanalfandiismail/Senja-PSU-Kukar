@@ -102,6 +102,14 @@
       </a>
     </li>
     {% endif %}
+
+    {% if request.user.role == 'ADMIN' or request.user.role == 'EMPLOYEE' or request.user.role == 'COORDINATOR' %}
+    <li class="nav-item">
+      <a href="{% url 'reports:index' %}" class="nav-link {% block nav_reports %}{% endblock %}">
+        <i class="bi bi-file-earmark-spreadsheet-fill"></i> Laporan & Export
+      </a>
+    </li>
+    {% endif %}
   </ul>
 
   <!-- Navbar Right: User -->

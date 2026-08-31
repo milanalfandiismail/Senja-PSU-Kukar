@@ -8,6 +8,13 @@
     <h1>Daftar Invoice</h1>
     <p class="page-subtitle">Tagihan bulanan seluruh masyarakat</p>
   </div>
+  {% if request.user.role == 'ADMIN' %}
+  <div class="page-header-actions">
+    <a href="{% url 'reports:export-invoices' %}?q={{ q }}&status={{ status_filter }}" class="btn btn-outline btn-sm" title="Unduh CSV Invoice">
+      <i class="bi bi-file-earmark-arrow-down-fill text-teal"></i> Export CSV
+    </a>
+  </div>
+  {% endif %}
 </div>
 
 <div class="card">

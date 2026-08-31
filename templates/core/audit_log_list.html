@@ -9,6 +9,13 @@
     <h1>Catatan Riwayat Audit (Audit Log)</h1>
     <p class="page-subtitle">Jejak aktivitas keamanan dan operasional sistem</p>
   </div>
+  {% if request.user.role == 'ADMIN' %}
+  <div class="page-header-actions">
+    <a href="{% url 'reports:export-audit-logs' %}?username={{ username_filter }}&action={{ action_filter }}&start_date={{ start_date_filter }}&end_date={{ end_date_filter }}" class="btn btn-outline btn-sm" title="Unduh CSV Audit Log">
+      <i class="bi bi-file-earmark-arrow-down-fill text-teal"></i> Export CSV
+    </a>
+  </div>
+  {% endif %}
 </div>
 
 <!-- Filters -->

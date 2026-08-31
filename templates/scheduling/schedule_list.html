@@ -8,11 +8,16 @@
     <h1>Jadwal Penyedotan</h1>
     <p class="page-subtitle">Daftar jadwal penyedotan septic tank (7 hari ke depan)</p>
   </div>
-  {% if request.user.role == 'ADMIN' %}
-  <div class="page-header-actions">
-    <a href="{% url 'scheduling:schedule-create' %}" class="btn btn-primary">+ Buat Jadwal</a>
+  <div class="page-header-actions" style="display: flex; gap: 8px;">
+    {% if request.user.role == 'ADMIN' or request.user.role == 'EMPLOYEE' or request.user.role == 'COORDINATOR' %}
+    <a href="{% url 'reports:export-schedules' %}" class="btn btn-outline btn-sm" title="Unduh CSV Jadwal">
+      <i class="bi bi-file-earmark-arrow-down-fill text-teal"></i> Export CSV
+    </a>
+    {% endif %}
+    {% if request.user.role == 'ADMIN' %}
+    <a href="{% url 'scheduling:schedule-create' %}" class="btn btn-primary btn-sm">+ Buat Jadwal</a>
+    {% endif %}
   </div>
-  {% endif %}
 </div>
 
 {% if request.user.role == 'ADMIN' %}
