@@ -881,52 +881,252 @@ python manage.py test scheduling       # hanya app scheduling
 
 ## 17. Deployment
 
-### Environment Saat Ini
+### 17.1 Arsitektur Production yang Disarankan
+
+Gunakan stack **VPS + Nginx + Gunicorn + PostgreSQL** — ini adalah standar deployment Django production yang stabil, murah, dan mudah dikelola.
 
 ```mermaid
-graph LR
-    Browser["🌐 Browser"]
-    Tunnel["🔗 Tunnel\npkl.milannn.my.id\n(Cloudflare / Ngrok)"]
-    Django["⚙️ Django Dev Server\n127.0.0.1:8000"]
-    DB[("📂 SQLite\ndb.sqlite3")]
-    Media["📁 /media/"]
+graph TD
+    Browser["🌐 Browser\nWarga / Petugas / Admin"]
 
-    Browser -->|"HTTPS"| Tunnel
-    Tunnel -->|"HTTP"| Django
-    Django --> DB
+    subgraph VPS["☁️ VPS / Server Linux (Ubuntu 22.04)"]
+        Nginx["🔀 Nginx\n- HTTPS termination (SSL/TLS)\n- Reverse proxy ke Gunicorn\n- Serve /static/ dan /media/"]
+        Gunicorn["⚙️ Gunicorn\nWSGI Server\n(3–4 worker processes)"]
+        Django["📦 Django Application\nSENJA PSU Kukar"]
+        PG[("🐘 PostgreSQL\nDatabase Production")]
+        Media["📁 /var/www/senja/media/\n(foto, bukti, TTD)"]
+        Static["📂 /var/www/senja/staticfiles/\n(CSS, JS)"]
+    end
+
+    Certbot["🔒 Let's Encrypt\n(SSL gratis via Certbot)"]
+    Domain["🌐 Domain\ne.g. senja.disperkim-kukar.go.id"]
+
+    Browser -->|"HTTPS :443"| Domain
+    Domain --> Nginx
+    Certbot --> Nginx
+    Nginx -->|"proxy_pass :8000"| Gunicorn
+    Nginx -->|"serve langsung"| Static
+    Nginx -->|"serve langsung"| Media
+    Gunicorn --> Django
+    Django --> PG
     Django --> Media
 ```
 
-### Perintah Dasar
+### 17.2 Pilihan Platform Hosting
+
+| Platform | Harga | Cocok untuk | Catatan |
+|---|---|---|---|
+| **VPS (Contabo / DigitalOcean / Hetzner)** | Rp 50–150rb/bulan | Production | Kontrol penuh, paling fleksibel |
+| **Railway.app** | Free tier ada | Demo / staging | Auto-deploy dari GitHub, mudah setup |
+| **PythonAnywhere** | Free tier ada | Demo ringan | Terbatas bandwidth, tidak ideal production |
+| **Render.com** | Free tier ada | Staging | Auto-deploy GitHub, PostgreSQL tersedia |
+| **VPS Lokal (Biznet/IDCloudHost)** | Rp 60–200rb/bulan | Production Instansi | Latency rendah, data lokal |
+
+> **Rekomendasi untuk Dinas PKP Kukar:** VPS lokal Indonesia (IDCloudHost / Biznet Gio) karena data sensitif warga sebaiknya disimpan di server Indonesia.
+
+### 17.3 Langkah Deploy ke VPS (Step-by-step)
+
+#### Tahap 1 — Persiapan Server
 
 ```bash
-# Clone & Setup
-git clone https://github.com/milanalfandiismail/Senja-PSU-Kukar.git
-cd Senja-PSU-Kukar
-python -m venv .venv
-.venv\Scripts\activate   # Windows
+# Update sistem
+sudo apt update && sudo apt upgrade -y
+
+# Install dependencies
+sudo apt install python3 python3-pip python3-venv postgresql postgresql-contrib nginx git -y
+```
+
+#### Tahap 2 — Setup PostgreSQL
+
+```bash
+sudo -u postgres psql
+
+# Di dalam psql:
+CREATE DATABASE senja_db;
+CREATE USER senja_user WITH PASSWORD 'password_kuat_disini';
+GRANT ALL PRIVILEGES ON DATABASE senja_db TO senja_user;
+\q
+```
+
+#### Tahap 3 — Clone & Setup Aplikasi
+
+```bash
+# Buat folder project
+sudo mkdir -p /var/www/senja
+sudo chown $USER:$USER /var/www/senja
+cd /var/www/senja
+
+# Clone repo
+git clone https://github.com/milanalfandiismail/Senja-PSU-Kukar.git .
+
+# Virtual environment
+python3 -m venv .venv
+source .venv/bin/activate
+
+# Install dependencies + tambahkan yang dibutuhkan production
 pip install -r requirements.txt
+pip install gunicorn psycopg2-binary python-decouple
+```
 
-# Database
+#### Tahap 4 — Konfigurasi Environment
+
+Buat file `.env` di root project:
+
+```ini
+# .env — JANGAN di-commit ke git!
+SECRET_KEY=ganti_dengan_secret_key_panjang_dan_acak
+DEBUG=False
+ALLOWED_HOSTS=senja.disperkim-kukar.go.id,www.senja.disperkim-kukar.go.id
+
+DB_ENGINE=django.db.backends.postgresql
+DB_NAME=senja_db
+DB_USER=senja_user
+DB_PASSWORD=password_kuat_disini
+DB_HOST=localhost
+DB_PORT=5432
+```
+
+Kemudian buat `settings_production.py` atau ubah `settings.py` dengan:
+
+```python
+from decouple import config
+
+SECRET_KEY = config('SECRET_KEY')
+DEBUG = config('DEBUG', default=False, cast=bool)
+ALLOWED_HOSTS = config('ALLOWED_HOSTS', default='').split(',')
+
+DATABASES = {
+    'default': {
+        'ENGINE': config('DB_ENGINE'),
+        'NAME': config('DB_NAME'),
+        'USER': config('DB_USER'),
+        'PASSWORD': config('DB_PASSWORD'),
+        'HOST': config('DB_HOST', default='localhost'),
+        'PORT': config('DB_PORT', default='5432'),
+    }
+}
+
+# Security (wajib production)
+SECURE_SSL_REDIRECT = True
+SESSION_COOKIE_SECURE = True
+CSRF_COOKIE_SECURE = True
+```
+
+#### Tahap 5 — Migrasi & Static Files
+
+```bash
 python manage.py migrate
-python manage.py seed_data      # data dummy
-
-# Jalankan
-python manage.py runserver
+python manage.py collectstatic --noinput
+python manage.py createsuperuser   # buat akun admin pertama
 ```
 
-### Dependencies
+#### Tahap 6 — Setup Gunicorn
+
+Buat systemd service `/etc/systemd/system/senja.service`:
+
+```ini
+[Unit]
+Description=SENJA PSU Kukar — Gunicorn Service
+After=network.target
+
+[Service]
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/senja
+ExecStart=/var/www/senja/.venv/bin/gunicorn \
+    --workers 3 \
+    --bind unix:/var/www/senja/senja.sock \
+    senja_psu_kukar.wsgi:application
+
+[Install]
+WantedBy=multi-user.target
+```
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable senja
+sudo systemctl start senja
+sudo systemctl status senja   # pastikan Running
+```
+
+#### Tahap 7 — Setup Nginx
+
+Buat file `/etc/nginx/sites-available/senja`:
+
+```nginx
+server {
+    listen 80;
+    server_name senja.disperkim-kukar.go.id www.senja.disperkim-kukar.go.id;
+
+    # Redirect ke HTTPS
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    server_name senja.disperkim-kukar.go.id;
+
+    ssl_certificate /etc/letsencrypt/live/senja.disperkim-kukar.go.id/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/senja.disperkim-kukar.go.id/privkey.pem;
+
+    # Static files (CSS, JS)
+    location /static/ {
+        alias /var/www/senja/staticfiles/;
+        expires 30d;
+    }
+
+    # Media files (foto, bukti bayar, TTD)
+    location /media/ {
+        alias /var/www/senja/media/;
+    }
+
+    # Django app via Gunicorn
+    location / {
+        include proxy_params;
+        proxy_pass http://unix:/var/www/senja/senja.sock;
+        proxy_read_timeout 60s;
+        client_max_body_size 10M;   # untuk upload foto
+    }
+}
+```
+
+```bash
+sudo ln -s /etc/nginx/sites-available/senja /etc/nginx/sites-enabled/
+sudo nginx -t       # test konfigurasi
+sudo systemctl restart nginx
+```
+
+#### Tahap 8 — SSL dengan Let's Encrypt (Gratis)
+
+```bash
+sudo apt install certbot python3-certbot-nginx -y
+sudo certbot --nginx -d senja.disperkim-kukar.go.id
+# Certbot otomatis perbarui konfigurasi Nginx dan setup auto-renew
+```
+
+### 17.4 Update Aplikasi (Deploy Ulang)
+
+```bash
+cd /var/www/senja
+git pull origin main
+source .venv/bin/activate
+pip install -r requirements.txt
+python manage.py migrate
+python manage.py collectstatic --noinput
+sudo systemctl restart senja
+```
+
+### 17.5 Dependencies Production Tambahan
+
+Tambahkan ke `requirements.txt` saat siap production:
 
 ```
-Django
-Pillow
-whitenoise
-crispy-bootstrap5
-django-crispy-forms
-python-dateutil
+gunicorn          # WSGI server
+psycopg2-binary   # PostgreSQL adapter
+python-decouple   # .env management
 ```
 
-### Status Phase
+### 17.6 Status Phase
 
 | Phase | Status | Keterangan |
 |---|---|---|
@@ -935,8 +1135,8 @@ python-dateutil
 | Scheduling + WO | ✅ Selesai | ServiceSchedule, WorkOrder, ServiceEvidence |
 | Dashboard | ✅ Selesai | Per role: Admin / Petugas / Warga |
 | Seed Data | ✅ Selesai | `management/commands/seed_data.py` |
-| Security Hardening | 🔄 Sebagian | Masih DEBUG=True, Secret Key hardcoded |
-| Production Deploy | 📋 Planned | PostgreSQL, Nginx, domain live |
+| Security Hardening | 🔄 Sebagian | Secret Key + DEBUG perlu pindah ke `.env` |
+| Production Deploy | 📋 Planned | VPS + Nginx + Gunicorn + PostgreSQL |
 
 ---
 
